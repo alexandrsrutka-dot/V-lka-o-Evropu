@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Válka o Evropu: prototyp</title>
+<meta name="claude:search" content="Prototyp strategické hry na mapě Evropy v reálném čase. Vybereš si zemi, stavíš farmy, doly a továrny, verbuješ armádu a útočíš na sousedy. Země se skládají z oblastí, které se dobývají postupně, a dobytá území se spojí do jednoho většího státu. Podobá se hrám Hearts of Iron a Europa Universalis.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{--bg:#e8edef;--panel:#fff;--ink:#14232b;--mute:#5d6f78;--sea:#b4ccd6;--accent:#b3541e;--line:#cfdadf;--chip:#eef3f5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e181d;--panel:#16252d;--ink:#e6edf0;--mute:#8fa4ae;--sea:#16313d;--accent:#e8a34a;--line:#25383f;--chip:#1e323b}}
+:root[data-theme="dark"]{--bg:#0e181d;--panel:#16252d;--ink:#e6edf0;--mute:#8fa4ae;--sea:#16313d;--accent:#e8a34a;--line:#25383f;--chip:#1e323b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+h1,h2,.num{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:700;margin:0}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:24px}
+.stat{display:flex;gap:18px;align-items:baseline}
+.stat b{font-size:22px;font-family:"Barlow Condensed",sans-serif}
+.stat small{color:var(--mute)}
+.speed{display:flex;gap:4px}
+button{font:inherit;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:14px;padding:14px;max-width:1200px;margin:0 auto}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+.mapbox{position:relative}
+#map{width:100%;height:auto;aspect-ratio:700/508;background:var(--sea);border-radius:10px;display:block;touch-action:none;cursor:grab}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:36px;height:36px;padding:0;font-size:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
+h2{font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.mute{color:var(--mute);font-size:13px}
+.sec{border-top:1px solid var(--line);padding-top:10px}
+.sec h3{margin:0 0 6px;font-size:14px;font-weight:600}
+.pick{display:block;width:100%;text-align:left;margin-bottom:5px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+.log{max-height:150px;overflow:auto;font-size:13px;color:var(--mute)}
+.log div{padding:2px 0}
+.bat{background:var(--chip);border-radius:6px;padding:8px;margin-bottom:6px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:5px 0;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.terr{display:none;flex-wrap:wrap;gap:6px 24px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center}
+.trow{display:flex;align-items:center;gap:8px;flex:1 1 280px;font-size:14px}
+.tbar{position:relative;flex:1;height:10px;background:var(--line);border-radius:5px}
+.tbar i{display:block;height:100%;border-radius:5px;transition:width .25s}
+.tbar::after{content:"";position:absolute;left:80%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.end{background:var(--accent);color:#fff;border-radius:6px;padding:10px;font-weight:600}
+header{background:linear-gradient(90deg,var(--panel),var(--chip))}
+.panel{box-shadow:0 6px 22px rgba(0,0,0,.18)}
+#map{box-shadow:0 8px 28px rgba(0,0,0,.35);border:1px solid var(--line)}
+h2{letter-spacing:.3px;border-left:4px solid var(--accent);padding-left:8px}
+button{transition:transform .08s,border-color .15s}button:active:not(:disabled){transform:scale(.97)}
+.bat{border-left:3px solid var(--accent)}
+#tip{position:fixed;display:none;pointer-events:none;z-index:9;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#toast{position:fixed;top:14px;left:50%;transform:translate(-50%,-90px);background:var(--accent);color:#fff;padding:10px 18px;border-radius:10px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform .35s;z-index:10;max-width:90vw;text-align:center}
+#toast.on{transform:translate(-50%,0)}
+.sec>h3{cursor:pointer;user-select:none}.sec>h3::after{content:" ▾";color:var(--mute)}.sec.col>h3::after{content:" ▸"}.sec.col>*:not(h3){display:none}
+#menu{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:center;justify-content:center}#menu[hidden]{display:none}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(980px,95vw);max-height:92vh;overflow:auto;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.mhead{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.mtabs{display:flex;gap:6px;flex-wrap:wrap}
+.lb{width:100%;border-collapse:collapse;font-size:14px}.lb th,.lb td{padding:4px 8px;text-align:left;border-bottom:1px solid var(--line)}.lb tr.me td{background:var(--chip);font-weight:600}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px}.charts canvas,#rpc{width:100%;height:auto;background:var(--sea);border-radius:8px}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.slot{background:var(--chip);border-radius:8px;padding:10px}.log.tall{max-height:260px}
+</style>
+</head>
+<body>
+<div id="tip"></div><div id="toast"></div>
+<div id="menu" hidden><div class="mbox"><div class="mhead"><div id="mtabs" class="mtabs"></div><button id="mclose">▶ Pokračovat ve hře</button></div><div id="mbody"></div></div></div>
+<header>
+  <h1>Válka o Evropu</h1>
+  <div class="stat"><span id="date">—</span><span><b id="money">—</b> <small id="inc"></small></span></div>
+  <div class="speed" role="group" aria-label="Rychlost času">
+    <button data-sp="0" class="on">⏸ Pauza</button><button data-sp="1">1×</button><button data-sp="2">2×</button><button data-sp="3">4×</button>
+  </div>
+  <div class="speed"><button id="mn" title="Menu">☰ Menu</button><button id="sn" title="Zvuky">🔊</button><button id="mu" title="Hudba" style="opacity:.5">🎵</button></div>
+</header>
+<div class="terr" id="terr"></div>
+<main>
+  <div class="mapbox"><canvas id="map" width="1400" height="1016" role="img" aria-label="Mapa Evropy"></canvas>
+  <div class="zoom"><button data-z="1.5" aria-label="Přiblížit">+</button><button data-z="0.67" aria-label="Oddálit">−</button><button data-z="0" aria-label="Celá mapa">⤢</button></div></div>
+  <aside class="panel" id="panel"></aside>
+</main>
+<script>
+const C=[{"n":"Albánie","c":"#b5483a","d":"M375 403L374 408L376 414L379 417L379 420L376 422L376 427L372 433L370 432L370 429L366 425L365 418L367 405L365 403L365 399L368 392L369 395L371 393L373 397L375 398Z","x":371,"y":413,"a":351,"inc":0.5,"army":0.6,"nb":[15,20,21,26,27],"t":"Příjem ×0,5, armáda 600 000"},{"n":"Rakousko","c":"#6a9a45","d":"M346 319L345 325L340 325L342 328L338 339L331 339L326 342L308 338L306 333L298 335L297 338L288 335L284 333L285 330L285 327L287 327L292 330L293 327L300 327L306 325L310 325L312 328L313 326L312 317L315 315L318 309L324 314L329 308L331 307L338 311L342 311L346 313L345 315Z","x":322,"y":326,"a":1121,"inc":1.15,"army":0.91,"nb":[6,7,8,17,20,35,36],"t":"Příjem ×1,15, armáda 910 000"},{"n":"Belgie","c":"#b5483a","d":"M233 276L239 277L247 275L252 280L257 284L256 293L254 293L253 301L245 294L241 296L232 284L228 284L227 279Z","x":244,"y":286,"a":422,"inc":1.25,"army":1.02,"nb":[8,13,23,28],"t":"Příjem ×1,25, armáda 1 020 000"},{"n":"Bulharsko","c":"#b5483a","d":"M392 371L395 377L398 376L404 378L416 379L421 375L430 372L436 377L441 378L437 384L434 394L436 401L429 399L421 404L421 410L413 412L408 407L401 411L395 410L394 401L390 397L392 395L391 394L392 389L395 385L391 379L390 374Z","x":413,"y":391,"a":1335,"inc":0.61,"army":0.85,"nb":[15,26,32,34],"t":"Příjem ×0,61, armáda 850 000"},{"n":"Bosna a Hercegovina","c":"#b5483a","d":"M362 363L365 363L363 369L367 374L366 380L363 382L360 385L359 393L351 388L348 382L345 379L336 364L337 358L340 361L342 358L346 358L353 360L359 360Z","x":353,"y":372,"a":628,"inc":0.5,"army":0.68,"nb":[16,27,34],"t":"Příjem ×0,5, armáda 680 000"},{"n":"Bělorusko","c":"#8a5ab0","d":"M399 242L407 242L416 237L418 229L425 225L424 219L438 212L447 215L448 218L452 217L460 220L461 226L459 230L464 239L468 241L467 244L473 246L475 249L472 252L465 252L464 253L466 258L468 266L461 267L458 270L458 277L454 275L447 276L445 273L442 275L438 273L432 273L423 270L414 269L408 269L404 273L400 273L399 267L397 261L402 258L402 253L400 248Z","x":436,"y":247,"a":3118,"inc":0.68,"army":0.98,"nb":[22,24,30,33,38],"t":"Příjem ×0,68, armáda 980 000"},{"n":"Švýcarsko","c":"#c26a8f","d":"M285 327L285 330L284 333L288 335L292 336L291 341L288 344L282 342L280 347L276 348L274 346L270 350L266 351L262 348L259 342L255 344L256 338L262 331L261 327L265 328L267 326L274 326L276 323Z","x":273,"y":337,"a":599,"inc":1.13,"army":0.87,"nb":[1,8,13,20],"t":"Příjem ×1,13, armáda 870 000"},{"n":"Česko","c":"#3f7cb5","d":"M346 313L342 311L338 311L331 307L329 308L324 314L318 309L313 304L309 300L307 291L313 288L316 284L322 282L324 279L326 281L330 279L333 284L340 285L339 289L344 291L345 288L350 289L351 294L357 294L361 301L359 301L357 303L356 304L355 307L353 309L350 310L347 310Z","x":332,"y":297,"a":1117,"inc":1.03,"army":1.01,"nb":[1,8,30,35],"t":"Příjem ×1,03, armáda 1 010 000"},{"n":"Německo","c":"#8a5ab0","d":"M288 228L288 233L296 236L296 241L304 238L309 234L318 240L322 244L324 251L322 254L325 259L327 266L326 271L330 279L326 281L324 279L322 282L316 284L313 288L307 291L309 300L313 304L318 309L315 315L312 317L313 326L312 328L310 325L306 325L300 327L293 327L292 330L287 327L285 327L276 323L274 326L267 326L268 317L273 307L261 305L257 301L257 296L256 293L257 284L255 270L260 270L262 264L264 252L263 248L264 245L271 244L273 247L278 240L276 235L276 228L282 230Z","x":291,"y":279,"a":5059,"inc":3.42,"army":2.87,"nb":[1,2,6,7,9,13,23,28,30,37],"t":"Příjem ×3,42, armáda 2 870 000"},{"n":"Dánsko","c":"#6a9a45","d":"M310 219L305 230L297 223L296 217L308 213ZM296 208L294 213L291 211L285 221L288 228L282 230L276 228L273 220L273 207L274 203L276 199L283 198L286 195L293 191L293 198L290 202L291 206Z","x":283,"y":211,"a":680,"inc":0.9,"army":0.74,"nb":[8,29,37],"t":"Příjem ×0,9, armáda 740 000"},{"n":"Španělsko","c":"#8a5ab0","d":"M131 403L132 393L129 388L140 378L150 380L161 380L170 383L190 382L194 387L209 394L212 391L221 397L230 395L231 403L223 412L213 414L212 419L207 426L204 437L207 445L202 451L200 460L194 462L188 473L178 473L170 472L165 477L162 482L158 481L155 477L152 469L144 467L144 462L148 454L145 450L147 441L144 433L148 432L148 426L149 424L149 413L153 410L151 403L146 402L145 404L140 404L138 398Z","x":176,"y":423,"a":5868,"inc":2.37,"army":2.01,"nb":[13,20,31],"t":"Příjem ×2,37, armáda 2 010 000"},{"n":"Estonsko","c":"#b5483a","d":"M406 190L407 182L404 184L399 179L398 171L409 168L419 166L428 168L436 168L438 170L432 178L434 190L431 194L424 194L413 188Z","x":419,"y":179,"a":761,"inc":0.5,"army":0.36,"nb":[12,24,33],"t":"Příjem ×0,5, armáda 360 000"},{"n":"Finsko","c":"#b58a3a","d":"M441 39L440 49L453 58L445 68L455 83L449 94L457 104L453 113L465 122L462 129L437 154L422 155L408 160L394 163L389 155L381 151L383 138L379 126L383 118L391 109L410 95L415 92L414 86L403 80L400 75L400 54L376 39L381 35L390 42L401 42L410 45L417 39L421 29L434 25L445 30Z","x":422,"y":100,"a":7026,"inc":0.88,"army":0.72,"nb":[11,29,33,37],"t":"Příjem ×0,88, armáda 720 000"},{"n":"Francie","c":"#a0623b","d":"M285 399L282 410L278 407L276 398L278 393L283 388ZM235 289L241 296L245 294L253 301L254 302L257 301L261 305L273 307L268 317L267 326L265 328L261 327L262 331L256 338L255 344L259 342L262 348L262 352L264 357L261 361L264 371L268 373L267 379L260 386L243 383L231 387L230 395L221 397L212 391L209 394L194 387L190 382L194 374L196 348L188 334L181 327L169 322L168 312L179 309L193 312L190 297L198 303L217 293L219 282L227 279L228 284L232 284Z","x":225,"y":340,"a":7234,"inc":2.92,"army":2.53,"nb":[2,6,8,10,14,20,23],"t":"Příjem ×2,92, armáda 2 530 000"},{"n":"Spojené království","c":"#3fa59a","d":"M159 233L155 243L149 240L144 240L145 233L144 226L150 225ZM181 179L172 193L181 191L190 191L188 202L180 214L189 215L197 232L202 235L210 255L220 258L219 266L215 270L218 277L210 284L199 284L185 288L182 285L176 291L168 290L163 295L158 292L170 278L178 275L165 273L163 268L171 263L167 256L168 248L180 249L182 241L176 233L166 230L164 227L167 221L164 217L160 223L159 210L155 204L158 190L165 179L171 180Z","x":184,"y":242,"a":3768,"inc":2.81,"army":2.5,"nb":[13,18,19,28,29],"t":"Příjem ×2,81, armáda 2 500 000"},{"n":"Řecko","c":"#3f7cb5","d":"M401 485L406 490L412 489L418 490L418 493L422 491L421 495L409 496L410 494L400 491ZM425 407L422 416L420 417L411 415L401 419L407 426L403 429L398 429L394 422L392 425L394 433L398 439L395 442L404 452L404 459L396 456L399 463L393 464L397 476L391 476L384 470L380 451L372 437L372 433L376 427L376 422L379 420L379 417L384 416L388 413L392 413L393 411L401 411L408 407L413 412L421 410L421 404Z","x":392,"y":437,"a":1514,"inc":1.17,"army":1.04,"nb":[0,3,20,26],"t":"Příjem ×1,17, armáda 1 040 000"},{"n":"Chorvatsko","c":"#8a5ab0","d":"M361 349L366 358L362 363L359 360L353 360L346 358L342 358L340 361L337 358L336 364L341 374L348 382L351 388L359 393L358 395L350 390L345 385L338 381L331 371L333 370L329 365L329 360L323 358L321 364L318 359L319 355L325 355L326 353L329 355L332 355L332 351L335 350L336 345L342 341L351 348L358 351Z","x":342,"y":361,"a":724,"inc":0.57,"army":0.67,"nb":[4,17,20,27,34,36],"t":"Příjem ×0,57, armáda 670 000"},{"n":"Maďarsko","c":"#b5483a","d":"M339 336L342 328L340 325L345 325L346 319L353 324L360 323L361 320L373 317L374 314L377 313L386 317L388 315L392 319L393 323L388 325L379 344L372 346L367 345L358 351L351 348L342 341L341 337Z","x":365,"y":332,"a":1210,"inc":0.89,"army":1.0,"nb":[1,16,32,34,35,36,38],"t":"Příjem ×0,89, armáda 1 000 000"},{"n":"Irsko","c":"#3f7cb5","d":"M155 243L156 252L150 264L135 272L124 270L130 256L126 242L144 226L145 233L144 240L149 240Z","x":140,"y":252,"a":866,"inc":0.87,"army":0.65,"nb":[14],"t":"Příjem ×0,87, armáda 650 000"},{"n":"Island","c":"#b58a3a","d":"M86 74L84 83L94 92L83 102L52 114L18 108L27 102L9 95L23 92L23 89L6 85L11 77L24 75L36 84L49 77L59 80L73 73Z","x":51,"y":93,"a":2266,"inc":0.5,"army":0.18,"nb":[14,29],"t":"Příjem ×0,5, armáda 180 000"},{"n":"Itálie","c":"#7a7f8a","d":"M334 452L331 462L332 466L330 473L324 468L320 467L308 460L309 453L319 454ZM282 412L287 421L286 439L282 438L278 443L275 439L275 423L273 415L278 416ZM308 338L320 341L319 348L321 353L314 351L307 356L308 363L307 367L310 373L317 380L321 391L331 402L337 402L339 405L337 407L350 416L357 423L358 426L357 431L352 424L345 422L341 431L347 436L346 443L343 444L338 455L335 456L337 445L339 442L333 427L329 426L327 420L322 418L318 412L312 411L298 397L292 389L290 376L279 370L275 371L271 378L267 379L268 373L264 371L261 361L264 357L262 352L262 348L266 351L270 350L274 346L276 348L280 347L282 342L288 344L291 341L292 336L297 338L298 335L306 333Z","x":307,"y":382,"a":3821,"inc":2.7,"army":2.41,"nb":[0,1,6,10,13,15,16,36],"t":"Příjem ×2,7, armáda 2 410 000"},{"n":"Kosovo","c":"#6a9a45","d":"M377 401L376 403L375 403L375 398L373 397L371 393L373 390L375 389L376 385L377 384L378 386L384 392L385 392L384 398Z","x":378,"y":394,"a":136,"inc":0.5,"army":0.42,"nb":[0,26,27,34],"t":"Příjem ×0,5, armáda 420 000"},{"n":"Litva","c":"#6a9a45","d":"M393 236L392 233L393 229L390 227L381 225L379 214L389 210L403 210L411 209L412 212L416 213L424 219L425 225L418 229L416 237L407 242L399 242L397 238Z","x":403,"y":224,"a":994,"inc":0.5,"army":0.6,"nb":[5,24,30,33],"t":"Příjem ×0,5, armáda 600 000"},{"n":"Lucembursko","c":"#6a9a45","d":"M256 293L257 296L257 301L254 302L253 301L254 293Z","x":255,"y":297,"a":33,"inc":0.5,"army":0.22,"nb":[2,8,13],"t":"Příjem ×0,5, armáda 220 000"},{"n":"Lotyšsko","c":"#3fa59a","d":"M379 214L380 204L384 195L391 191L398 201L405 200L406 190L413 188L424 194L431 194L435 197L435 204L438 212L424 219L416 213L412 212L411 209L403 210L389 210Z","x":410,"y":203,"a":1035,"inc":0.5,"army":0.47,"nb":[5,11,22,33],"t":"Příjem ×0,5, armáda 470 000"},{"n":"Moldavsko","c":"#b58a3a","d":"M425 318L427 316L433 315L439 319L442 319L446 323L445 328L448 330L449 335L452 339L452 341L453 342L451 343L446 343L445 341L444 342L444 344L440 353L438 355L437 349L438 337L428 319Z","x":440,"y":332,"a":423,"inc":0.5,"army":0.66,"nb":[32,38],"t":"Příjem ×0,5, armáda 660 000"},{"n":"Severní Makedonie","c":"#c26a8f","d":"M375 403L376 403L377 401L382 399L390 397L394 401L395 410L393 411L392 413L388 413L384 416L379 417L376 414L374 408Z","x":385,"y":407,"a":298,"inc":0.5,"army":0.45,"nb":[0,3,15,21,34],"t":"Příjem ×0,5, armáda 450 000"},{"n":"Černá Hora","c":"#b58a3a","d":"M369 395L368 392L365 399L365 403L364 402L361 398L358 395L360 385L363 382L364 381L368 385L373 389L371 393Z","x":365,"y":391,"a":163,"inc":0.5,"army":0.26,"nb":[0,4,16,21,34],"t":"Příjem ×0,5, armáda 260 000"},{"n":"Nizozemsko","c":"#3f7cb5","d":"M256 247L263 248L264 252L262 264L260 270L255 270L257 284L252 280L247 275L239 277L233 276L237 273L245 253Z","x":251,"y":264,"a":580,"inc":1.64,"army":1.29,"nb":[2,8,14],"t":"Příjem ×1,64, armáda 1 290 000"},{"n":"Norsko","c":"#7a7f8a","d":"M438 11L464 21L453 24L462 33L448 38L441 39L445 30L434 25L421 29L417 39L410 45L401 42L390 42L381 35L376 39L371 39L370 48L354 46L352 53L344 53L330 78L318 96L321 101L318 106L309 106L304 119L305 136L310 143L307 159L300 168L297 176L291 168L275 183L264 186L253 179L250 165L247 134L255 126L276 114L293 101L327 56L364 29L382 23L395 24L408 13L423 14Z","x":323,"y":100,"a":6783,"inc":1.05,"army":0.68,"nb":[9,12,14,19,33,37],"t":"Příjem ×1,05, armáda 680 000"},{"n":"Polsko","c":"#b5483a","d":"M330 279L326 271L327 266L325 259L322 254L324 251L322 244L328 240L351 229L359 232L360 235L378 237L393 236L397 238L402 253L402 258L397 261L399 267L400 273L404 285L403 289L399 290L391 301L393 307L384 301L378 303L374 302L369 305L365 300L362 302L357 294L351 294L350 289L345 288L344 291L339 289L340 285L333 284Z","x":365,"y":266,"a":4490,"inc":1.63,"army":1.96,"nb":[5,7,8,22,33,35,37,38],"t":"Příjem ×1,63, armáda 1 960 000"},{"n":"Portugalsko","c":"#b5483a","d":"M131 403L138 398L140 404L145 404L146 402L151 403L153 410L149 413L149 424L148 426L148 432L144 433L147 441L145 450L148 454L147 457L144 462L144 467L141 470L137 468L133 470L134 459L133 451L129 450L127 445L128 436L131 431L134 418Z","x":140,"y":433,"a":1080,"inc":0.91,"army":1.03,"nb":[10],"t":"Příjem ×0,91, armáda 1 030 000"},{"n":"Rumunsko","c":"#6a9a45","d":"M393 323L396 320L402 321L407 321L411 325L413 322L420 321L422 318L425 318L428 319L438 337L437 349L438 355L442 357L446 355L450 357L450 361L446 364L443 362L441 378L436 377L430 372L421 375L416 379L404 378L398 376L395 377L391 369L393 367L391 365L388 368L383 364L383 359L378 356L377 351L372 346L379 344L388 325Z","x":411,"y":350,"a":3043,"inc":1.04,"army":1.49,"nb":[3,17,25,34,38],"t":"Příjem ×1,04, armáda 1 490 000"},{"n":"Rusko","c":"#c26a8f","d":"M393 236L378 237L368 235L370 229L381 225L390 227L393 229L392 233ZM680 17L675 18L648 17L646 11L631 7L630 0L663 0L664 6ZM700 268L700 283L697 287L687 280L673 280L665 286L637 271L624 272L607 286L606 296L597 288L591 303L593 306L589 316L596 325L602 324L607 333L606 340L610 342L606 350L599 353L590 366L598 379L597 388L606 404L601 409L600 413L596 412L590 404L583 400L580 395L573 392L568 394L566 391L555 385L536 381L535 382L524 371L515 366L508 358L514 356L521 345L516 339L528 334L528 331L521 333L521 327L525 323L533 322L534 318L533 311L536 304L536 300L524 295L519 295L514 289L508 291L497 287L497 284L494 278L488 277L487 273L489 271L484 263L475 264L473 264L471 267L468 266L464 253L465 252L472 252L475 249L473 246L467 244L468 241L464 239L459 230L461 226L460 220L452 217L448 218L447 215L438 212L435 204L435 197L431 194L434 190L432 178L438 170L436 168L446 160L437 154L462 129L465 122L453 113L457 104L449 94L455 83L445 68L453 58L440 49L441 39L448 38L462 33L471 28L484 36L507 39L538 54L544 61L545 70L535 77L522 80L485 70L479 72L493 82L494 101L511 109L512 103L507 97L512 92L532 100L539 97L533 87L553 74L560 75L568 79L573 70L566 62L570 54L564 46L587 50L591 58L581 59L581 67L588 71L600 68L602 60L648 42L654 43L646 51L657 52L662 48L678 47L690 42L700 49Z","x":574,"y":187,"a":65112,"inc":3.01,"army":3.74,"nb":[5,11,12,22,24,29,30,38],"t":"Příjem ×3,01, armáda 3 740 000"},{"n":"Srbsko","c":"#3f7cb5","d":"M378 356L383 359L383 364L388 368L391 365L393 367L391 369L392 371L390 374L391 379L395 385L392 389L391 394L392 395L390 397L384 398L385 392L384 392L380 387L377 384L376 385L375 389L373 390L373 389L368 385L364 381L366 380L367 374L363 369L365 363L362 363L366 358L361 349L367 345L372 346L377 351Z","x":377,"y":371,"a":948,"inc":0.57,"army":0.86,"nb":[3,4,16,17,21,26,27,32],"t":"Příjem ×0,57, armáda 860 000"},{"n":"Slovensko","c":"#b58a3a","d":"M361 301L362 302L365 300L369 305L374 302L378 303L384 301L392 307L388 315L386 317L377 313L374 314L373 317L369 318L368 317L364 320L361 320L360 323L353 324L346 319L345 315L347 310L350 310L353 309L355 307L356 304L357 303L359 301Z","x":367,"y":311,"a":634,"inc":0.69,"army":0.74,"nb":[1,7,17,30,38],"t":"Příjem ×0,69, armáda 740 000"},{"n":"Slovinsko","c":"#3f7cb5","d":"M320 341L326 342L331 339L338 339L339 336L341 337L342 341L336 345L335 350L332 351L332 355L329 355L326 353L325 355L319 354L321 353L319 348Z","x":329,"y":346,"a":245,"inc":0.5,"army":0.45,"nb":[1,16,17,20],"t":"Příjem ×0,5, armáda 450 000"},{"n":"Švédsko","c":"#3f7cb5","d":"M389 84L381 93L382 101L353 124L347 143L353 152L361 159L353 175L344 178L341 200L337 213L327 211L322 222L312 223L310 210L303 195L297 176L300 168L307 159L310 143L305 136L304 119L309 106L318 106L321 101L318 96L330 78L344 53L352 53L354 46L370 48L371 39L376 39L387 45L400 54L400 75L403 80Z","x":343,"y":123,"a":8752,"inc":1.17,"army":0.95,"nb":[8,9,12,29,30],"t":"Příjem ×1,17, armáda 950 000"},{"n":"Ukrajina","c":"#3fa59a","d":"M468 266L471 267L473 264L475 264L484 263L489 271L487 273L488 277L494 278L497 284L497 287L508 291L514 289L519 295L524 295L536 300L536 304L533 311L534 318L533 322L525 323L521 327L521 333L514 334L509 338L501 339L494 344L494 352L498 356L507 355L505 360L496 362L485 370L480 367L482 361L473 357L475 354L482 350L480 347L467 343L467 338L459 340L456 347L450 357L446 355L442 357L438 355L440 353L444 344L444 342L445 341L446 343L451 343L453 342L452 341L452 339L449 335L448 330L445 328L446 323L442 319L439 319L433 315L427 316L425 318L422 318L420 321L413 322L411 325L407 321L402 321L396 320L393 323L392 319L388 315L392 307L393 307L391 301L399 290L403 289L404 285L400 273L404 273L408 269L414 269L423 270L432 273L438 273L442 275L445 273L447 276L454 275L458 277L458 270L461 267Z","x":464,"y":308,"a":8148,"inc":1.17,"army":2.14,"nb":[5,17,25,30,32,33,35],"t":"Příjem ×1,17, armáda 2 140 000"}];
+const NEU=C.length;C.push({n:"Nezabrané území",c:"#7b8087",d:"",x:0,y:0,a:0,inc:0,army:0,nb:[],t:""});
+const N=C.length,NC=N-1,W=700,H=508,R=2,W2=W*R,H2=H*R,HOLD=.35,WIN=80,ARMYK=1000;
+const BLOCDEF=[];
+const BN=["Farma","Důl","Továrna","Hangár","Přístav","Tankovna","Letiště","Antiatomovka","Pevnost","Minové pole","Protiletadlovka"],BC=[100,300,800,400,700,600,700,1500,500,250,450],BI=[4,12,30,0,0,0,0,0,0,0,0],BE=["🌾","⛏️","🏭","🏗️","⚓","🚜","✈️","🚀","🏰","💣","📡"],BT=["+4 ¤/den","+12 ¤/den","+30 ¤/den","+50 % rychlost verbování","umožní útok přes moře","+6 % síly útoku","+6 % síly obrany, umožní nálety","sestřelí atomovku (okruh 370 km)","dobývání okolí (115 km) je 1,8× pomalejší","dobývání okolí (80 km) je 1,5× pomalejší","sestřeluje bomby a nálety (250 km)"],BR=12,GN=["Demokracie","Autokracie","Monarchie"],GT=["+10 % příjem, −10 % verbování","−10 % příjem, +20 % verbování, víc povstání","půl povstání, snadnější aliance"],MT=[[6,16,45.5,47.8],[-2,3,42.2,43.2],[19,27,46.5,49.3],[22,26.5,45,46.5],[6,15,59,68],[14,20,66,70],[15,23,41.5,45],[55,60,50,70],[-8,-1,42.8,43.6],[10,16,41,44.5],[-5,-2,36.5,38]],WC={bomb:300,nuke:4000},AC=500;
+const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString("cs-CZ");
+// ===GEO===
+let hm,cid,cells=[],totalArea,cpS,cpI,shd;
+function raster(rings,id){let y0=1e9,y1=-1e9;rings.forEach(r=>r.forEach(p=>{y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}));
+ for(let y=Math.max(0,Math.floor(y0));y<=Math.min(H2-1,Math.ceil(y1));y++){const xs=[],yy=y+.5;
+  for(const r of rings)for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];if((a[1]<=yy)!==(b[1]<=yy))xs.push(a[0]+(yy-a[1])/(b[1]-a[1])*(b[0]-a[0]))}
+  xs.sort((p,q)=>p-q);
+  for(let i=0;i+1<xs.length;i+=2)for(let x=Math.max(0,Math.round(xs[i]));x<Math.min(W2,Math.round(xs[i+1]));x++)hm[y*W2+x]=id}}
+const hs=(i,j)=>{let h=(i*374761393+j*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295};
+function vn(x,y){const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return hs(i,j)*(1-u)*(1-v)+hs(i+1,j)*u*(1-v)+hs(i,j+1)*(1-u)*v+hs(i+1,j+1)*u*v}
+function hgt(x,y){let h=.5*vn(x/40,y/40)+.3*vn(x/17,y/17)+.2*vn(x/7,y/7);const lo=x*85/W-25,la=72-y*85*.6157/W;
+ for(const m of MT)if(lo>m[0]&&lo<m[1]&&la>m[2]&&la<m[3]){const e=Math.min(lo-m[0],m[1]-lo,la-m[2],m[3]-la);h+=Math.min(1,e/1.4)*.95*(.6+.4*vn(x/5,y/5))}return h}
+function buildShade(){const hh=new Float32Array(W*H);shd=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)hh[y*W+x]=hgt(x,y);
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,s=-((hh[i+1]-hh[i-1])+(hh[i+W]-hh[i-W]))*2.4;shd[i]=Math.round((clamp(s,-.3,.3)+.3)/.6*255)}}
+function buildGeo(){
+ hm=new Int8Array(W2*H2).fill(-1);
+ C.forEach((c,id)=>raster([...c.d.matchAll(/M([^Z]+)Z/g)].map(m=>m[1].split("L").map(s=>{const q=s.split(" ");return[q[0]*R,q[1]*R]})),id));
+ for(let pass=0;pass<3;pass++){const add=[];for(let y=1;y<H2-1;y++)for(let x=1;x<W2-1;x++){const i=y*W2+x;if(hm[i]<0){if(hm[i-1]>=0&&hm[i+1]>=0)add.push(i,hm[i-1]);else if(hm[i-W2]>=0&&hm[i+W2]>=0)add.push(i,hm[i-W2])}}for(let j=0;j<add.length;j+=2)hm[add[j]]=add[j+1]}
+ const px=C.map(()=>[]);for(let i=0;i<hm.length;i++)if(hm[i]>=0)px[hm[i]].push(i);
+ cid=new Int16Array(W2*H2).fill(-1);cells=[];
+ C.forEach((c,id)=>{const P=px[id],n=P.length;if(!n)return;
+  const X=new Float32Array(n),Y=new Float32Array(n);let mx=0,my=0,x0=1e9,x1=-1,y0=1e9,y1=-1;
+  for(let j=0;j<n;j++){const x=P[j]%W2,y=(P[j]/W2)|0;X[j]=x;Y[j]=y;mx+=x;my+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}mx/=n;my/=n;
+  const k=Math.max(2,Math.min(Math.floor(n/16),120*Math.max(2,Math.min(24,Math.round(Math.sqrt(n/(R*R))/9)))));const S=[];
+  const st=Math.max(1,Math.floor(n/20000)),sm=[];for(let j=0;j<n;j+=st)sm.push(j);const dm=new Float32Array(sm.length).fill(1e18);
+  for(let s=0;s<k;s++){let bj=0,m=-1;
+   if(s===0){m=1e18;sm.forEach((j,ii)=>{const d=(X[j]-mx)**2+(Y[j]-my)**2;if(d<m){m=d;bj=ii}})}
+   else for(let ii=0;ii<sm.length;ii++)if(dm[ii]>m){m=dm[ii];bj=ii}
+   const sj=sm[bj];S.push([X[sj],Y[sj]]);for(let ii=0;ii<sm.length;ii++){const j=sm[ii],d=(X[j]-X[sj])**2+(Y[j]-Y[sj])**2;if(d<dm[ii])dm[ii]=d}}
+  const gs=Math.max(2,Math.sqrt(n/k)*1.5),gx=Math.floor((x1-x0)/gs)+1,gy=Math.floor((y1-y0)/gs)+1,lab=new Int16Array(n);
+  const assign=()=>{const g=Array.from({length:gx*gy},()=>[]);
+   S.forEach((s,i)=>g[Math.min(gy-1,Math.max(0,Math.floor((s[1]-y0)/gs)))*gx+Math.min(gx-1,Math.max(0,Math.floor((s[0]-x0)/gs)))].push(i));
+   for(let j=0;j<n;j++){const bx=Math.floor((X[j]-x0)/gs),by=Math.floor((Y[j]-y0)/gs);let b=0,bd=1e18;
+    for(let r=0;r<=Math.max(gx,gy);r++){
+     for(let yy=by-r;yy<=by+r;yy++){if(yy<0||yy>=gy)continue;const edge=yy===by-r||yy===by+r;
+      for(let xx=bx-r;xx<=bx+r;xx+=(edge?1:(2*r||1))){if(xx<0||xx>=gx)continue;
+       for(const i of g[yy*gx+xx]){const d=(X[j]-S[i][0])**2+(Y[j]-S[i][1])**2;if(d<bd){bd=d;b=i}}}}
+     if(bd<1e18&&bd<=(r*gs)**2)break}
+    lab[j]=b}};
+  for(let it=0;it<2;it++){assign();const sx=new Float64Array(k),sy=new Float64Array(k),sn=new Float64Array(k);for(let j=0;j<n;j++){sx[lab[j]]+=X[j];sy[lab[j]]+=Y[j];sn[lab[j]]++}for(let s=0;s<k;s++)if(sn[s])S[s]=[sx[s]/sn[s],sy[s]/sn[s]]}
+  assign();
+  const q=[];for(let s=0;s<k;s++)q.push({n:0,sx:0,sy:0});
+  for(let j=0;j<n;j++){const o=q[lab[j]];o.n++;o.sx+=X[j];o.sy+=Y[j]}
+  q.forEach(o=>{if(o.n){o.id=cells.length;cells.push({id:o.id,home:id,owner:id,cx:o.sx/o.n/R,cy:o.sy/o.n/R,area:o.n/(R*R),share:o.n/n,nb:new Set()})}});
+  for(let j=0;j<n;j++)cid[P[j]]=q[lab[j]].id});
+ for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){const i=y*W2+x,c=cid[i];if(c<0)continue;
+  if(x<W2-1){const e=cid[i+1];if(e>=0&&e!==c){cells[c].nb.add(e);cells[e].nb.add(c)}}
+  if(y<H2-1){const e=cid[i+W2];if(e>=0&&e!==c){cells[c].nb.add(e);cells[e].nb.add(c)}}}
+ C.forEach((c,a)=>c.nb.forEach(b=>{if(b<a)return;const A=cells.filter(q=>q.home===a),B=cells.filter(q=>q.home===b);
+  if(A.some(q=>[...q.nb].some(e=>cells[e].home===b)))return;let best=null,bd=1e18;
+  A.forEach(p=>B.forEach(q=>{const d=(p.cx-q.cx)**2+(p.cy-q.cy)**2;if(d<bd){bd=d;best=[p,q]}}));
+  if(best){best[0].nb.add(best[1].id);best[1].nb.add(best[0].id);(best[0].sea=best[0].sea||new Set()).add(best[1].id);(best[1].sea=best[1].sea||new Set()).add(best[0].id)}}));
+ cells.forEach(c=>{if(!c.nb.size){let b=null,bd=1e18;cells.forEach(q=>{if(q!==c){const d=(q.cx-c.cx)**2+(q.cy-c.cy)**2;if(d<bd){bd=d;b=q}}});c.nb.add(b.id);b.nb.add(c.id);(c.sea=c.sea||new Set()).add(b.id);(b.sea=b.sea||new Set()).add(c.id)}});
+ cells.forEach(c=>c.nb=[...c.nb]);
+ cells.forEach(c=>{const lo=c.cx*85/W-25,la=72-c.cy*85*.6157/W;c.mt=MT.some(m=>lo>m[0]&&lo<m[1]&&la>m[2]&&la<m[3])});buildShade();
+ totalArea=cells.reduce((s,c)=>s+c.area,0);
+ cpS=new Int32Array(cells.length+1);for(let i=0;i<cid.length;i++)if(cid[i]>=0)cpS[cid[i]+1]++;for(let i=0;i<cells.length;i++)cpS[i+1]+=cpS[i];
+ const fl=cpS.slice(0,-1);cpI=new Int32Array(cpS[cells.length]);for(let i=0;i<cid.length;i++){const c=cid[i];if(c>=0)cpI[fl[c]++]=i}
+}
+// ===END GEO===
+let G,P,own,eco,areaO,capA,lab,ow,img,octx,off,LAND;
+let pal,bx0=1e9,by0=1e9,bx1=-1,by1=-1,needRender=true,lastPanel="",holdPtr=false,pendPanel=false;
+const W2c=W2;let view={x:0,y:0,w:W,h:H},moved=false,sp=null;const ptrs=new Map();
+const pend=(o,i)=>G.bld.filter(b=>!b.ok&&b.t===i&&cells[b.cell].owner===o).length;
+const cost=(o,i)=>Math.round(BC[i]*Math.pow(1.25,P[o].b[i]+pend(o,i)));
+function recountB(){P.forEach(p=>p.b.fill(0));G.bld.forEach(b=>{if(b.ok){const o=cells[b.cell].owner;if(o!==NEU)P[o].b[b.t]++}})}
+function canPlace(c){return c.owner!==NEU&&!c.bld&&G.bld.every(b=>{const q=cells[b.cell];return(q.cx-c.cx)**2+(q.cy-c.cy)**2>=BR*BR})}
+function addBld(o,t0,c,instant){const b={t:t0,cell:c.id,done:G.t+(instant?0:3),ok:!!instant};G.bld.push(b);c.bld=b;if(instant)recountB();return b}
+function delBld(b){G.bld=G.bld.filter(x=>x!==b);cells[b.cell].bld=null;recountB()}
+function placeBld(o,t0,c){const k=cost(o,t0);if(c.owner!==o)return"Stavět můžeš jen na svém území.";if(c.bld)return"Tady už něco stojí.";if(!canPlace(c))return"Příliš blízko jiné stavby (min. 100 km).";if(P[o].money<k)return"Nemáš dost peněz.";P[o].money-=k;addBld(o,t0,c,false);return""}
+const truced=(a,b)=>G.truce.some(x=>(x.a===a&&x.b===b)||(x.a===b&&x.b===a));
+function terrM(c){let fo=false,mi=false;for(const b of G.bld){if(!b.ok||(b.t!==8&&b.t!==9))continue;const q=cells[b.cell];if(q.owner!==c.owner)continue;const d2=(q.cx-c.cx)**2+(q.cy-c.cy)**2;if(b.t===8&&d2<=196)fo=true;else if(b.t===9&&d2<=100)mi=true}return(c.mt?2.2:1)*(fo?1.8:1)*(mi?1.5:1)}
+const income=o=>(5+P[o].b.reduce((s,n,i)=>s+n*BI[i],0))*eco[o]*(1+.15*P[o].tech[0])*(1+Math.min(.5,.08*tradeN(o)))*Math.max(.4,1-.2*sancN(o))*[1.1,.9,1][G.gov[o]];
+const cap=o=>capA[o]*(1+.2*P[o].tech[1]),tc=(o,i)=>Math.round(500*Math.pow(1.8,P[o].tech[i])),TN=["Ekonomika (+15 % příjmu)","Logistika (+20 % limitu vojáků)","Výcvik (+10 % bojové síly)"];
+const log=m=>{G.log.unshift("Den "+G.day+": "+m);G.log.length=Math.min(G.log.length,30);ch(m)};
+const ch=m=>{G.chron.push({d:G.day,t:m});if(G.chron.length>800)G.chron.shift()};
+function setLab(o){const L=own[o];if(!L.length)return;let sx=0,sy=0,sa=0;L.forEach(c=>{sx+=c.cx*c.area;sy+=c.cy*c.area;sa+=c.area});sx/=sa;sy/=sa;let b=L[0],bd=1e18;L.forEach(c=>{const d=(c.cx-sx)**2+(c.cy-sy)**2;if(d<bd){bd=d;b=c}});lab[o]=[b.cx,b.cy]}
+function recalc(){own=C.map(()=>[]);cells.forEach(c=>{own[c.owner].push(c);ow[c.id]=c.owner});
+ eco=C.map(()=>0);areaO=C.map(()=>0);capA=C.map(()=>0);lab=C.map(()=>[0,0]);
+ own.forEach((L,o)=>{L.forEach(c=>{eco[o]+=c.share*C[c.home].inc;capA[o]+=c.share*C[c.home].army*5000*ARMYK;areaO[o]+=c.area});setLab(o)})}
+function moveCell(c,w){const o=c.owner,Lo=own[o];Lo.splice(Lo.indexOf(c),1);own[w].push(c);c.owner=w;ow[c.id]=w;
+ const e=c.share*C[c.home].inc,k=c.share*C[c.home].army*5000*ARMYK;eco[o]-=e;eco[w]+=e;capA[o]-=k;capA[w]+=k;areaO[o]-=c.area;areaO[w]+=c.area;if(c.bld)recountB();repaintCell(c)}
+function checkEnd(){if(G.over)return;let w=-1;
+ if(!own[G.you].length)G.over="Porážka: tvoje země zanikla.";
+ else if(areaO[G.you]/totalArea*100>=WIN)G.over=`Vítězství: ovládl jsi ${WIN} % Evropy!`;
+ else for(let o=0;o<N;o++)if(o!==G.you&&P[o].alive&&areaO[o]/totalArea*100>=WIN){G.over=`Porážka: ${C[o].n} ovládla ${WIN} % Evropy.`;break}
+ if(G.over){setSpeed(0);SFX[G.over.startsWith("Vít")?"win":"lose"]();draw()}}
+const adjOwners=o=>{const s=new Set();own[o].forEach(c=>c.nb.forEach(e=>{if(c.sea&&c.sea.has(e)&&!P[o].b[4])return;const w=cells[e].owner;if(w!==o)s.add(w)}));return s};
+function pickCell(a,d){let best=[],bs=0;for(const c of own[d]){if(c.fall>G.day)continue;let s=0;for(const e of c.nb)if(linked(c,e,a))s++;if(s>bs){bs=s;best=[c]}else if(s===bs&&s>0)best.push(c)}return best.length?best[Math.floor(Math.random()*best.length)]:null}
+function endFront(f){G.fronts=G.fronts.filter(x=>x!==f);if(P[f.a].alive)P[f.a].army+=f.att;if(P[f.d].alive)P[f.d].army+=f.def}
+function elim(l){if(l===NEU||!P[l].alive||own[l].length)return;P[l].alive=false;P[l].army=0;G.blocs.forEach(k=>k.m.delete(l));G.fronts.filter(f=>f.a===l||f.d===l).forEach(endFront);log(`Země ${C[l].n} byla zcela dobyta a zanikla.`);toast(`${C[l].n} zanikla`)}
+function crater(c0,R0,fall){const lost=new Set();G.craters.push({x:c0.cx,y:c0.cy,r:R0,until:G.day+fall});cells.forEach(c=>{if(c.owner!==NEU&&(c.cx-c0.cx)**2+(c.cy-c0.cy)**2<=R0*R0){const l=c.owner;lost.add(l);moveCell(c,NEU);c.fall=G.day+fall;if(c.bld)delBld(c.bld);if(c.cap&&P[l].alive){P[l].army*=.7;P[l].money*=.5}}});lost.forEach(elim);checkEnd()}
+function take(c,w,l){moveCell(c,w);if(G.fx.length<150)G.fx.push({k:"cap",x:c.cx,y:c.cy,t:performance.now(),col:C[w].c});
+ if(w===G.you||l===G.you){const k=w+"-"+l;G.capc[k]=(G.capc[k]||0)+1;sfxCap();if(G.capc[k]%25===1)log(`${C[w].n} ${l===NEU?"zabírá nezabrané území":"dobývá oblasti země "+C[l].n} (celkem ${G.capc[k]}).`)}
+ if(c.cap&&l!==NEU&&P[l].alive){P[l].army*=.7;P[l].money*=.5;log(`Hlavní město ${C[c.home].n} padlo do rukou země ${C[w].n}!`);toast(`Hlavní město ${C[c.home].n} padlo!`)}
+ if(c.bld&&(w===G.you||l===G.you))log(`${BN[c.bld.t]} v oblasti ${C[c.home].n} přešla do rukou země ${C[w].n}.`);
+ elim(l);checkEnd()}
+function fight(f,dt){if(!G.fronts.includes(f))return;const a=f.a,d=f.d;if(f.mar>0){f.mar-=dt;return}
+ const t=P[d].army*(1-Math.pow(.85,dt));P[d].army-=t;f.def+=t;
+ const sa=(1+.1*P[a].tech[2])*(1+.06*P[a].b[5]),sd=(1+.1*P[d].tech[2])*(1+.06*P[d].b[6]),q=f.att*sa/((f.att*sa+f.def*1.25*sd)||1),al=f.def*f.c1*dt,dl=f.att*f.c2*dt;
+ f.att=Math.max(0,f.att-al);f.def=Math.max(0,f.def-dl);
+ if(f.att<1){endFront(f);if(a===G.you||d===G.you)log(`Útok ${C[a].n} na ${C[d].n} selhal, útočníkům došli vojáci.`);return}
+ f.prog+=(4+8*f.att/(f.att+3000*ARMYK))*((q-.5)*2+f.nz*.35)*dt;f.prog=clamp(f.prog,-HOLD*7,HOLD*7);
+ for(let n=0;n<8&&G.fronts.includes(f);n++){
+  if(f.prog>0){const c=nextCell(f,a,d,"nxa");if(!c)break;const h=HOLD*terrM(c);if(f.prog<h)break;f.prog-=h;f.nxa=null;take(c,a,d)}
+  else{const c=nextCell(f,d,a,"nxd");if(!c)break;const h=HOLD*terrM(c);if(-f.prog<h)break;f.prog+=h;f.nxd=null;take(c,d,a)}}}
+function nextCell(f,w,l,key){let c=f[key];if(!(c&&c.owner===l&&!(c.fall>G.day)&&c.nb.some(e=>linked(c,e,w))))c=f[key]=pickCell(w,l);return c}
+const allied=(a,b)=>a!==b&&G.blocs.some(k=>k.m.has(a)&&k.m.has(b));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rel=(a,b,v)=>{G.rel[a][b]=clamp(G.rel[a][b]+v,-100,100)};
+const tradeN=o=>G.trade.filter(x=>x.a===o||x.b===o).length,sancN=o=>G.sanc.filter(x=>x.on===o).length;
+const linked=(c,e,w)=>cells[e].owner===w&&!(c.sea&&c.sea.has(e)&&!P[w].b[4]);
+let tt;const toast=m=>{const b=$("#toast");b.textContent=m;b.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>b.classList.remove("on"),4500);SFX.alert()};
+const blocsOf=o=>G.blocs.filter(k=>k.m.has(o)).map(k=>k.n);
+const seen=o=>{const v=P[o].army;if(o===G.you||allied(G.you,o)||(G.intel[o]||0)>G.day)return sh(v);const g=Math.pow(10,Math.floor(Math.log10(Math.max(v,10)))-1);return "≈ "+sh(Math.round(v*(.85+((o*37+Math.floor(G.day/7))%30)/100)/g)*g)};
+const sh=n=>n>=1e6?(n/1e6).toFixed(2).replace(".",",")+" mil.":n>=1e4?fmt(Math.round(n/1000))+" tis.":fmt(n);
+const inPlay=o=>P[o].army+G.fronts.reduce((s,f)=>s+(f.a===o?f.att:0)+(f.d===o?f.def:0),0);
+const growth=o=>cap(o)*.006*(1+.5*P[o].b[3])*[.9,1.2,1][G.gov[o]];
+function hit(o,fr){P[o].army=Math.round(P[o].army*(1-fr));G.fronts.forEach(f=>{if(f.a===o)f.att=Math.round(f.att*(1-fr));if(f.d===o)f.def=Math.round(f.def*(1-fr))})}
+function launch(s,w,tg){const p=P[s];if(!p[w]||!P[tg].alive||tg===s||allied(s,tg)||truced(s,tg))return;const L=own[tg];if(!L.length)return;p[w]--;const c0=L[Math.floor(Math.random()*L.length)],nk=w==="nuke";
+ for(let x=0;x<NC;x++)if(x!==s)rel(x,s,nk?-25:-8);rel(tg,s,nk?-60:-40);
+ const near=(ty,r2)=>G.bld.find(b=>b.t===ty&&b.ok&&cells[b.cell].owner===tg&&(cells[b.cell].cx-c0.cx)**2+(cells[b.cell].cy-c0.cy)**2<=r2);
+ const nAA=G.bld.filter(b=>b.t===10&&b.ok&&cells[b.cell].owner===tg&&(cells[b.cell].cx-c0.cx)**2+(cells[b.cell].cy-c0.cy)**2<=900).length,ab=nk&&near(7,2025);
+ if(ab||(!nk&&nAA&&Math.random()<1-Math.pow(.5,nAA))){if(ab)delBld(ab);G.fx.push({k:"shield",x:c0.cx,y:c0.cy,r:14,t:performance.now()});log(`${C[tg].n} sestřelila ${nk?"atomovku":"bombu"} od země ${C[s].n}.`);if(tg===G.you||s===G.you)toast(nk?"Atomovka sestřelena!":"Bomba sestřelena!");return}
+ hit(tg,nk?.6:.15);SFX.boom();
+ G.fx.push({k:w,x:c0.cx,y:c0.cy,r:nk?22:8,t:performance.now()});
+ log(nk?`☢️ ${C[s].n} odpálila atomovku na ${C[tg].n}!`:`💥 ${C[s].n} shodila bombu na ${C[tg].n}.`);
+ if(nk||tg===G.you)toast(nk?`☢️ ${C[s].n} odpálila atomovku na ${C[tg].n}!`:`💥 Bomba dopadla na ${C[tg].n}`);
+ crater(c0,nk?22:8,nk?25:8)}
+function raid(s,tg){const p=P[s];if(p.money<250||p.b[6]<1||!P[tg].alive||tg===s||allied(s,tg)||truced(s,tg)||!own[tg].length)return false;p.money-=250;
+ const L=G.bld.filter(b=>b.ok&&cells[b.cell].owner===tg),tb=L.length?L[Math.floor(Math.random()*L.length)]:null,c=tb?cells[tb.cell]:own[tg][Math.floor(Math.random()*own[tg].length)];
+ const n=G.bld.filter(b=>b.t===10&&b.ok&&cells[b.cell].owner===tg&&(cells[b.cell].cx-c.cx)**2+(cells[b.cell].cy-c.cy)**2<=900).length;rel(tg,s,-25);
+ if(n&&Math.random()<1-Math.pow(.5,n)){G.fx.push({k:"shield",x:c.cx,y:c.cy,r:10,t:performance.now()});if(s===G.you||tg===G.you)log(`Protiletadlovka země ${C[tg].n} sestřelila nálet od ${C[s].n}.`);return true}
+ const nm=tb?BN[tb.t]:"zásoby";hit(tg,.05);if(tb)delBld(tb);G.fx.push({k:"bomb",x:c.cx,y:c.cy,r:6,t:performance.now()});SFX.boom();
+ log(`Letecký nálet ${C[s].n} na ${C[tg].n}: zničeno (${nm}) a 5 % vojáků.`);return true}
+function ceasefire(a,b,tribute){const fs=G.fronts.filter(f=>(f.a===a&&f.d===b)||(f.a===b&&f.d===a));if(!fs.length)return"Nejste ve válce.";
+ const pa=fs.reduce((s,f)=>s+(f.a===a?f.att:f.def),0),pb=fs.reduce((s,f)=>s+(f.a===b?f.att:f.def),0),r=pa/(pb||1);
+ const pr=clamp((r>=1?.6:.2)-(tribute?.3:0)+G.rel[b][a]/300,.03,.9);
+ if(Math.random()>=pr){rel(b,a,-5);return`${C[b].n} příměří odmítla.`}
+ fs.forEach(endFront);G.truce.push({a,b,until:G.day+30});rel(b,a,10);rel(a,b,10);
+ if(tribute){const x=P[b].money*.25;P[b].money-=x;P[a].money+=x}
+ log(`Příměří ${C[a].n} – ${C[b].n} na 30 dní${tribute?" (reparace 25 % peněz)":""}.`);return""}
+function ultimatum(a,b){if(allied(a,b)||truced(a,b)||G.fronts.some(f=>(f.a===a&&f.d===b)||(f.a===b&&f.d===a)))return"Teď nejde.";
+ if(P[b].army<P[a].army*.5||Math.random()<.1){const x=P[b].money*.4;P[b].money-=x;P[a].money+=x;rel(b,a,-25);log(`${C[b].n} přijala ultimátum země ${C[a].n} a zaplatila ${fmt(x)} ¤.`);return""}
+ rel(b,a,-30);log(`${C[b].n} odmítla ultimátum země ${C[a].n}.`);return"Ultimátum odmítnuto."}
+function sabotage(s,tg){const p=P[s];if(p.money<500||!P[tg].alive||tg===s)return;p.money-=500;
+ if(Math.random()<.6){{const L=G.bld.filter(b=>b.ok&&cells[b.cell].owner===tg);L.sort(()=>Math.random()-.5).slice(0,Math.ceil(L.length*.25)).forEach(delBld)}P[tg].money*=.95;if(s===G.you||tg===G.you)log(`Sabotáž země ${C[s].n} proti ${C[tg].n} uspěla (−25 % investic).`)}
+ else{rel(tg,s,-30);if(s===G.you||tg===G.you)log(`Agent země ${C[s].n} byl dopaden v zemi ${C[tg].n}.`)}}
+function fire(w,tg){launch(G.you,w,tg)}
+function askAlly(tg){const p=P[G.you];if(p.money<AC||allied(G.you,tg)||G.req.some(r=>r.to===tg)||(G.cool[tg]||0)>G.day||G.fronts.some(f=>(f.a===G.you&&f.d===tg)||(f.a===tg&&f.d===G.you)))return;
+ p.money-=AC;G.req.push({to:tg,day:G.day+3});log(`Odeslána žádost o alianci zemi ${C[tg].n}. Odpověď přijde za pár dní.`)}
+function send(a,d,pct){if(allied(a,d)||truced(a,d))return;const size=Math.floor(P[a].army*pct/100);if(size<1)return;
+ let f=G.fronts.find(x=>x.a===a&&x.d===d);if(f){P[a].army-=size;f.att+=size;return}
+ f=G.fronts.find(x=>x.a===d&&x.d===a);if(f){P[a].army-=size;f.def+=size;return}
+ let c=Math.floor(P[d].army*.5);P[d].army-=c;P[a].army-=size;if(d!==NEU)G.blocs.forEach(k=>{if(k.m.has(d)&&!k.m.has(a))k.m.forEach(m=>{if(m!==d&&P[m].alive&&!allied(m,a)){const x=P[m].army*.25;P[m].army-=x;c+=x}})});
+ rel(d,a,-30);const mr=Math.max(1,Math.min(6,Math.round(Math.hypot(lab[a][0]-lab[d][0],lab[a][1]-lab[d][1])/30)));
+ G.fronts.push({id:++G.fid,a,d,att:size,def:c,prog:0,mar:mr,m0:mr,nz:Math.random()*2-1,c1:.03+Math.random()*.04,c2:.03+Math.random()*.04});
+ if(a===G.you||d===G.you)log(`${C[a].n} zahájila útok na ${C[d].n} (${fmt(size)} vojáků).`);else if(d!==NEU)ch(`${C[a].n} zahájila válku proti ${C[d].n}.`)}
+function ai(){const D=G.diff;for(let o=0;o<NC;o++){if(o===G.you||!P[o].alive)continue;const p=P[o];
+ if(!p.sv&&Math.random()<.015)p.sv=true;
+ if(p.sv&&p.money>=WC.nuke){p.money-=WC.nuke;p.nuke++;p.sv=false}
+ else if(!p.sv&&G.day%4===o%4){const i=[0,0,1,2,3,4,5,6,7,8,9,10][Math.floor(Math.random()*12)],c=cost(o,i);if(p.money>c+50){for(let tr=0;tr<25;tr++){const L=own[o],cc=L[Math.floor(Math.random()*L.length)];if(cc&&canPlace(cc)){placeBld(o,i,cc);break}}}}
+ if(G.day%6===o%6){if(p.money>=900&&Math.random()<.15){p.money-=WC.bomb;p.bomb++}
+  const ti=Math.floor(Math.random()*3),tcs=tc(o,ti);if(p.money>tcs+300&&Math.random()<.3){p.money-=tcs;p.tech[ti]++}}
+ const foes=G.fronts.filter(f=>f.a===o&&f.d!==NEU&&!allied(o,f.d));
+ if(foes.length&&Math.random()<.1){const tg=foes[0].d;if(p.nuke)launch(o,"nuke",tg);else if(p.bomb)launch(o,"bomb",tg)}
+ if(foes.length&&p.money>800&&Math.random()<.03)sabotage(o,foes[0].d);
+ if(foes.length&&p.b[6]>0&&p.money>400&&Math.random()<.05)raid(o,foes[0].d);
+ if((G.day+o)%9===0&&p.army>Math.min(1500*ARMYK,cap(o)*.3)&&G.fronts.filter(f=>f.a===o).length<2){
+  const t=[...adjOwners(o)].filter(d=>!allied(o,d)&&!truced(o,d)&&G.rel[o][d]<50&&!G.fronts.some(f=>f.a===o&&f.d===d)).sort((x,y)=>P[x].army-P[y].army)[0];
+  if(t!=null&&P[t].army<p.army*1.1&&Math.random()<.4*[.7,1,1.4][D])send(o,t,[25,25,50,75][Math.floor(Math.random()*4)])}}}
+function diplomacy(){
+ for(let o=0;o<NC;o++){if(!P[o].alive||o===G.you)continue;
+  if(Math.random()<.01){const adj=[...adjOwners(o)].filter(d=>d!==NEU&&d!==G.you&&P[d].alive&&!allied(o,d)&&G.rel[d][o]>-20&&!G.fronts.some(f=>(f.a===o&&f.d===d)||(f.a===d&&f.d===o)));
+   if(adj.length){const d=adj[Math.floor(Math.random()*adj.length)];
+    if(Math.random()<.5){G.blocs.push({n:"Aliance "+C[o].n+"–"+C[d].n,m:new Set([o,d]),p:2});rel(o,d,25);rel(d,o,25);log(`${C[o].n} a ${C[d].n} uzavřely alianci.`)}
+    else if(!G.trade.some(x=>(x.a===o&&x.b===d)||(x.a===d&&x.b===o)))G.trade.push({a:o,b:d})}}
+  if(Math.random()<.003){const i=G.blocs.findIndex(b=>b.p===2&&b.m.has(o));if(i>=0){log(`Aliance ${[...G.blocs[i].m].map(m=>C[m].n).join("–")} se rozpadla.`);G.blocs.splice(i,1)}}
+  if(G.rel[o][G.you]>25&&!allied(o,G.you)&&!G.offers.some(x=>x.from===o)&&Math.random()<.01&&!G.fronts.some(f=>(f.a===o&&f.d===G.you)||(f.a===G.you&&f.d===o))){G.offers.push({from:o,day:G.day});log(`${C[o].n} ti navrhuje alianci.`);toast(`${C[o].n} navrhuje alianci`)}
+  const wf=G.fronts.find(f=>f.a===o&&f.d!==NEU);if(wf&&Math.random()<.02&&!G.sanc.some(x=>x.by===o&&x.on===wf.d))G.sanc.push({by:o,on:wf.d})}
+ G.fronts.slice().forEach(f=>{if(f.d===NEU||f.mar>0)return;const weak=f.att<f.def*.7||f.prog<-HOLD*1.5;
+  if(f.d===G.you&&weak&&!G.offers.some(x=>x.from===f.a&&x.k==="truce")&&Math.random()<.04){G.offers.push({from:f.a,day:G.day,k:"truce"});log(`${C[f.a].n} navrhuje příměří.`);toast(`${C[f.a].n} navrhuje příměří`)}
+  else if(f.a!==G.you&&f.d!==G.you&&Math.random()<.004&&weak&&G.fronts.includes(f)){G.fronts.filter(x=>(x.a===f.a&&x.d===f.d)||(x.a===f.d&&x.d===f.a)).forEach(endFront);G.truce.push({a:f.a,b:f.d,until:G.day+30});log(`Příměří ${C[f.a].n} – ${C[f.d].n}.`)}});
+ G.offers=G.offers.filter(x=>G.day-x.day<10&&P[x.from].alive);
+ G.trade=G.trade.filter(x=>P[x.a].alive&&P[x.b].alive);
+ G.sanc=G.sanc.filter(x=>P[x.by].alive&&P[x.on].alive&&(x.by===G.you||G.fronts.some(f=>(f.a===x.by&&f.d===x.on)||(f.a===x.on&&f.d===x.by))));
+ G.rel.forEach(r=>{for(let j=0;j<N;j++)r[j]*=.995});G.fronts.forEach(f=>{if(f.d!==NEU)rel(f.d,f.a,-.5)})}
+function unrest(){const st=C.map((_,o)=>P[o].alive?Math.min(1,inPlay(o)/cap(o)):1);let n=0;
+ cells.forEach(c=>{const w=c.owner;if(w===c.home||w===NEU||Math.random()>.001*(1.5-st[w])*[1,1.3,.5][G.gov[w]])return;const h=c.home,to=P[h].alive&&!allied(w,h)?h:NEU;moveCell(c,to);if(to===NEU)c.fall=G.day+5;if(w===G.you||to===G.you)n++;elim(w)});
+ if(n)log(`Povstání v dobytých oblastech: ${n} oblastí se osamostatnilo.`)}
+const evt=(o,m)=>log(`${C[o].n}: ${m}`);
+function events(){if(Math.random()>.05)return;const o=Math.floor(Math.random()*NC),p=P[o];if(!p.alive)return;const e=Math.floor(Math.random()*5);
+ if(e===0){p.money*=.7;evt(o,"hladomor, ztráta 30 % peněz.")}
+ else if(e===1){p.money+=800;evt(o,"objevena ložiska surovin (+800 ¤).")}
+ else if(e===2){p.army*=.9;evt(o,"epidemie v armádě (−10 % vojáků).")}
+ else if(e===3){const cs=own[o].filter(canPlace);if(cs.length){addBld(o,0,cs[Math.floor(Math.random()*cs.length)],true);evt(o,"úrodný rok, přibyla farma zdarma.")}}
+ else if(own[o].length>5){const c0=own[o][Math.floor(Math.random()*own[o].length)];evt(o,"povstání! Část území se osamostatnila.");crater(c0,6,10)}}
+function record(){G.hist.push({d:G.day,p:C.map((_,o)=>Math.round(areaO[o]/totalArea*1000)/10),a:C.map((_,o)=>Math.round(P[o].army/1000)),i:C.map((_,o)=>P[o].alive?Math.round(income(o)*10)/10:0)});if(G.hist.length>700)G.hist=G.hist.filter((_,i)=>i%2===0);if(G.day%5===0)snap()}
+function snap(){G.snaps.push({d:G.day,o:Uint8Array.from(cells,c=>c.owner)});if(G.snaps.length>240)G.snaps=G.snaps.filter((_,i)=>i%2===0)}
+function daily(){
+ let dn=false;G.bld.forEach(b=>{if(!b.ok&&G.t>=b.done){b.ok=true;dn=true;if(cells[b.cell].owner===G.you){log(`${BN[b.t]} dokončena (oblast ${C[cells[b.cell].home].n}).`);SFX.done()}}});if(dn)recountB();
+ G.truce=G.truce.filter(x=>x.until>G.day);
+ for(let o=0;o<N;o++)if(P[o].alive){P[o].money+=income(o)*(o===G.you?1:[.8,1,1.3][G.diff]);const room=cap(o)-inPlay(o);if(room>0)P[o].army+=Math.round(Math.min(growth(o),room))}
+ [...G.fronts].forEach(f=>{if(!adjOwners(f.a).has(f.d)){endFront(f);return}f.nz=Math.random()*2-1;f.c1=.03+Math.random()*.04;f.c2=.03+Math.random()*.04});
+ G.req=G.req.filter(r=>{if(r.day>G.day)return true;const t=r.to;
+  if(!P[t].alive||G.fronts.some(f=>(f.a===G.you&&f.d===t)||(f.a===t&&f.d===G.you))||Math.random()>=clamp(.55+G.rel[t][G.you]/200+[0,-.1,.1][G.gov[t]],.05,.95)){P[G.you].money+=AC;G.cool[t]=G.day+15;log(`${C[t].n} odmítla alianci. Peníze se ti vrátily.`)}
+  else{G.blocs.push({n:"Aliance s "+C[t].n,m:new Set([G.you,t]),p:1});log(`${C[t].n} přijala alianci! Nemůžete na sebe útočit.`);rel(t,G.you,30);rel(G.you,t,30);toast(`${C[t].n} přijala alianci`)}return false});
+ events();diplomacy();unrest();ai();own.forEach((_,o)=>setLab(o));record();own[NEU].forEach(c=>{if(c.fall&&c.fall<=G.day){c.fall=0;repaintCell(c)}});checkEnd()}
+function sub(dt){G.t+=dt;[...G.fronts].forEach(f=>fight(f,dt));const d=Math.floor(G.t);if(d>G.day){G.day=d;daily()}}
+let timer,acc=0,last=0,uiDay=-1,lastUI=0;const MULT=[0,.25,.5,1];
+function tick(){const now=performance.now();acc+=Math.min(100,now-last)/1000*MULT[G.speed];last=now;let n=0;
+ while(acc>=.005&&n<40&&!G.over){sub(.005);acc-=.005;n++}acc=Math.min(acc,.2);
+ if(G.day!==uiDay){uiDay=G.day;updPanel();header()}
+ if(now-lastUI>250){lastUI=now;header()}}
+function setSpeed(s){G.speed=s;clearInterval(timer);
+ if(s>0&&G.you!=null&&!G.over){last=performance.now();acc=0;timer=setInterval(tick,20)}
+ document.querySelectorAll("[data-sp]").forEach(b=>b.classList.toggle("on",+b.dataset.sp===s))}
+function init(){
+ if(!cells.length){buildGeo();ow=new Int8Array(cells.length);off=document.createElement("canvas");off.width=W2;off.height=H2;octx=off.getContext("2d");img=octx.createImageData(W2,H2);LAND=new Path2D(C.map(c=>c.d).join(""));C.forEach((_,h)=>{const L=cells.filter(c=>c.home===h);if(!L.length)return;const mx=L.reduce((s,c)=>s+c.cx,0)/L.length,my=L.reduce((s,c)=>s+c.cy,0)/L.length;L.sort((p,q)=>(p.cx-mx)**2+(p.cy-my)**2-(q.cx-mx)**2-(q.cy-my)**2)[0].cap=true});initGfx();requestAnimationFrame(frame)}
+ G={t:0,day:0,speed:0,you:null,sel:null,pct:25,over:"",fid:0,fronts:[],log:[],blocs:BLOCDEF.map(b=>({n:b.n,m:new Set(b.m)})),req:[],cool:{},fx:[],diff:1,intel:{},capc:{},craters:[],trade:[],sanc:[],offers:[],rel:C.map(()=>new Array(N).fill(0)),bld:[],place:null,truce:[],gov:C.map((_,i)=>Math.floor(hs(i,77)*3)),hist:[],chron:[],snaps:[]};
+ P=C.map(c=>({alive:true,army:Math.round(1000*ARMYK*c.army),money:500,b:[0,0,0,0,0,0,0,0,0,0,0],bomb:0,nuke:0,anti:0,tech:[0,0,0]}));
+ P[NEU].alive=false;
+ cells.forEach(c=>{c.owner=c.home;c.bld=null;c.fall=0});recalc();paintAll();setSpeed(0);uiDay=-1;draw()}
+function pick(c){if(G.you!=null)return;G.you=c;G.sel=c;log(`Hraješ za zemi ${C[c].n}. Cíl: ovládnout ${WIN} % území.`);paintAll();snap();draw()}
+function paintIdx(i){const c=cid[i],D=img.data,j=4*i;if(c<0){D[j+3]=0;return}
+ const x=i%W2,y=(i/W2)|0,o=ow[c],p=pal[o];let r=p[0],g=p[1],b=p[2];
+ const l=x>0?cid[i-1]:-1,rt=x<W2-1?cid[i+1]:-1,u=y>0?cid[i-W2]:-1,d=y<H2-1?cid[i+W2]:-1;
+ if((l>=0&&ow[l]!==o)||(rt>=0&&ow[rt]!==o)||(u>=0&&ow[u]!==o)||(d>=0&&ow[d]!==o)){if(o===G.you){r=g=b=245}else{r*=.38;g*=.38;b*=.38}}
+ else{const f=(1+(((c*2654435761)>>>0)%81-40)/700)*(1+(shd[(y>>1)*W+(x>>1)]/255-.5)*.6);r*=f;g*=f;b*=f;
+  if(o===NEU&&cells[c].fall>G.day){r=92;g=84;b=36}
+  if(o===G.sel){r+=(255-r)*.3;g+=(255-g)*.3;b+=(255-b)*.3}}
+ D[j]=r;D[j+1]=g;D[j+2]=b;D[j+3]=255;
+ if(x<bx0)bx0=x;if(x>bx1)bx1=x;if(y<by0)by0=y;if(y>by1)by1=y}
+function repaintCell(c){for(const id of [c.id,...c.nb])for(let p=cpS[id];p<cpS[id+1];p++)paintIdx(cpI[p]);needRender=true}
+function repaintOwner(o){own[o].forEach(c=>{for(let p=cpS[c.id];p<cpS[c.id+1];p++)paintIdx(cpI[p])});needRender=true}
+function paintAll(){pal=C.map(c=>[1,3,5].map(i=>parseInt(c.c.slice(i,i+2),16)));for(let i=0;i<cid.length;i++)paintIdx(i);needRender=true}
+function flush(){if(bx1<0)return;octx.putImageData(img,0,0,bx0,by0,bx1-bx0+1,by1-by0+1);bx0=by0=1e9;bx1=by1=-1}
+let lastR=0;function frame(tm){if(needRender||G.fx.length||G.fronts.length||tm-lastR>80){needRender=false;lastR=tm;flush();render()}requestAnimationFrame(frame)}
+let cl,gl,lowCid;
+function initGfx(){lowCid=new Int16Array(350*254);for(let y=0;y<254;y++)for(let x=0;x<350;x++)lowCid[y*350+x]=cid[(y*4)*W2+x*4];
+ cl=document.createElement("canvas");cl.width=512;cl.height=256;const g=cl.getContext("2d");let s=5;const r=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<46;i++){const x=r()*512,y=r()*256,rad=18+r()*46;for(const ox of [-512,0,512]){const gr=g.createRadialGradient(x+ox,y,0,x+ox,y,rad);gr.addColorStop(0,"rgba(255,255,255,.2)");gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.beginPath();g.arc(x+ox,y,rad,0,7);g.fill()}}
+ gl=document.createElement("canvas");gl.width=W2;gl.height=H2;const q=gl.getContext("2d");q.scale(R,R);q.shadowColor="rgba(150,220,255,.6)";q.shadowBlur=26;q.fillStyle="#000";q.fill(LAND);q.shadowColor="rgba(0,0,0,.55)";q.shadowBlur=8;q.shadowOffsetY=3;q.fill(LAND)}
+function render(){const cv=$("#map"),ctx=cv.getContext("2d"),k=cv.width/view.w,z=W/view.w,sz=Math.sqrt(z),now=performance.now(),sea=(getComputedStyle(document.documentElement).getPropertyValue("--sea")||"#16313d").trim(),hr=(G.t%1)*24,night=1-(.5+.5*Math.cos((hr-13)/24*6.2832)),M=()=>ctx.setTransform(k,0,0,k,-view.x*k,-view.y*k);
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=sea;ctx.fillRect(0,0,cv.width,cv.height);
+ const g0=ctx.createLinearGradient(0,0,0,cv.height);g0.addColorStop(0,"rgba(255,255,255,.10)");g0.addColorStop(1,"rgba(0,0,0,.30)");ctx.fillStyle=g0;ctx.fillRect(0,0,cv.width,cv.height);
+ M();
+ ctx.strokeStyle="rgba(255,255,255,.06)";ctx.lineWidth=.9/sz;for(let r=0;r<20;r++){ctx.beginPath();const y0=r*H/20;for(let x=0;x<=W;x+=14){const y=y0+Math.sin(x*.05+now/1500+r*1.7)*2.4;if(x)ctx.lineTo(x,y);else ctx.moveTo(x,y)}ctx.stroke()}
+ ctx.strokeStyle="rgba(255,255,255,.08)";ctx.lineWidth=1.2/sz;ctx.beginPath();for(let lo=-20;lo<=60;lo+=10){const x=(lo+25)*W/85;ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let la=40;la<=70;la+=10){const y=(72-la)*W/85/.6157;ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();
+ if(gl)ctx.drawImage(gl,0,0,W,H);
+ ctx.save();ctx.clip(LAND);ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,W,H);
+ G.craters.forEach(c=>{if(c.until>G.day){const gr=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,c.r);gr.addColorStop(0,"rgba(200,220,60,.6)");gr.addColorStop(1,"rgba(120,150,30,0)");ctx.globalAlpha=.55+.3*Math.sin(now/300);ctx.fillStyle=gr;ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,7);ctx.fill();ctx.globalAlpha=1}});
+ ctx.restore();
+ if(cl){ctx.save();ctx.globalAlpha=.5;const ox=(now/500)%W;ctx.drawImage(cl,ox-W,0,W,H);ctx.drawImage(cl,ox,0,W,H);ctx.restore()}
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=`rgba(8,16,52,${.42*night})`;ctx.fillRect(0,0,cv.width,cv.height);M();
+ ctx.lineJoin="round";ctx.textAlign="center";
+ cells.forEach(c=>{if(c.cap&&c.owner!==NEU){if(night>.3){const gr=ctx.createRadialGradient(c.cx,c.cy,0,c.cx,c.cy,7/sz);gr.addColorStop(0,`rgba(255,210,110,${.9*night})`);gr.addColorStop(1,"rgba(255,180,60,0)");ctx.fillStyle=gr;ctx.beginPath();ctx.arc(c.cx,c.cy,7/sz,0,7);ctx.fill()}
+  ctx.font=`${9/sz}px sans-serif`;ctx.fillStyle="#ffd34d";ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=2/sz;ctx.strokeText("★",c.cx,c.cy+3/sz);ctx.fillText("★",c.cx,c.cy+3/sz)}});
+ if(G.place!=null){ctx.fillStyle="rgba(255,70,70,.16)";ctx.strokeStyle="rgba(255,90,90,.5)";ctx.lineWidth=1/sz;G.bld.forEach(b=>{const q=cells[b.cell];ctx.beginPath();ctx.arc(q.cx,q.cy,BR,0,7);ctx.fill();ctx.stroke()})}
+ G.bld.forEach(b=>{const q=cells[b.cell],r=4.4/sz,o=q.owner;ctx.fillStyle=C[o].c;ctx.beginPath();ctx.arc(q.cx,q.cy,r,0,7);ctx.fill();ctx.strokeStyle=o===G.you?"#fff":"rgba(0,0,0,.65)";ctx.lineWidth=1.3/sz;ctx.stroke();ctx.font=`${r*1.25}px sans-serif`;ctx.fillStyle="#fff";ctx.fillText(b.ok?BE[b.t]:"🚧",q.cx,q.cy+r*.42);
+  if(!b.ok){ctx.strokeStyle="#ffd34d";ctx.lineWidth=1.6/sz;ctx.beginPath();ctx.arc(q.cx,q.cy,r+1.6/sz,-1.57,-1.57+6.283*Math.max(0,1-(b.done-G.t)/3));ctx.stroke()}});
+ G.fronts.forEach(f=>{const a=lab[f.a],d=lab[f.d];ctx.strokeStyle=C[f.a].c;ctx.lineWidth=2.4/sz;ctx.setLineDash([5,4]);ctx.lineDashOffset=-(now/70)%9;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(d[0],d[1]);ctx.stroke();ctx.setLineDash([]);
+  if(f.mar>0){const tt=1-f.mar/f.m0,x=a[0]+(d[0]-a[0])*tt,y=a[1]+(d[1]-a[1])*tt;ctx.fillStyle=C[f.a].c;ctx.beginPath();ctx.arc(x,y,4.5/sz,0,7);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.4/sz;ctx.stroke()}
+  else{ctx.font=`${16/sz}px sans-serif`;ctx.fillStyle="#fff";ctx.fillText("⚔️",(a[0]+d[0])/2,(a[1]+d[1])/2+5/sz)}});
+ own.forEach((L,o)=>{if(!L.length||o===NEU)return;const ar=areaO[o],fs=Math.max(6,Math.min(15,Math.sqrt(ar)/4.2)),[x,y]=lab[o];
+  ctx.font=`700 ${fs}px "Barlow Condensed",sans-serif`;ctx.lineWidth=fs*.22;ctx.strokeStyle="rgba(0,0,0,.7)";ctx.fillStyle="#fff";
+  if(ar*z*z>120){ctx.strokeText(C[o].n,x,y);ctx.fillText(C[o].n,x,y)}
+  if(ar*z*z>500){const s=o===G.you?sh(P[o].army):seen(o);ctx.strokeText(s,x,y+fs);ctx.fillText(s,x,y+fs)}});
+ G.fx=G.fx.filter(e=>now-e.t<(e.k==="cap"?500:2400));
+ G.fx.forEach(e=>{const du=e.k==="cap"?500:2400,a=(now-e.t)/du;
+  if(e.k==="cap"){ctx.globalAlpha=1-a;ctx.strokeStyle=e.col;ctx.lineWidth=1.6/sz;ctx.beginPath();ctx.arc(e.x,e.y,1+a*4,0,7);ctx.stroke()}
+  else{ctx.globalAlpha=Math.max(0,1-a);const r=e.r*Math.min(1,a*3+.15),gr=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r),s0=e.k==="shield";
+   gr.addColorStop(0,s0?"rgba(140,210,255,.9)":"rgba(255,240,170,.95)");gr.addColorStop(.55,s0?"rgba(60,140,255,.4)":"rgba(255,120,30,.6)");gr.addColorStop(1,"rgba(255,60,0,0)");
+   ctx.fillStyle=gr;ctx.beginPath();ctx.arc(e.x,e.y,r,0,7);ctx.fill();ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=2/sz;ctx.beginPath();ctx.arc(e.x,e.y,r,0,7);ctx.stroke()}
+  ctx.globalAlpha=1});
+ ctx.setTransform(1,0,0,1,0,0);const vg=ctx.createRadialGradient(cv.width/2,cv.height/2,cv.height*.45,cv.width/2,cv.height/2,cv.height*.95);vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.32)");ctx.fillStyle=vg;ctx.fillRect(0,0,cv.width,cv.height)}
+function header(){
+ $("#date").textContent=new Date(2027,0,1+G.day).toLocaleDateString("cs-CZ",{day:"numeric",month:"long",year:"numeric"})+" · "+String(Math.floor((G.t%1)*24)).padStart(2,"0")+":00";
+ $("#money").textContent=G.you!=null?fmt(P[G.you].money)+" ¤":"—";
+ $("#inc").textContent=G.you!=null?"+"+fmt(income(G.you))+" za den":"";
+ const tb=$("#terr");if(G.you==null){tb.style.display="none";return}tb.style.display="flex";
+ const y=G.you,pc=o=>areaO[o]/totalArea*100,f1=v=>v.toFixed(1).replace(".",",");let lb=-1,L=-1;
+ for(let o=0;o<N;o++)if(o!==y&&P[o].alive&&areaO[o]>L){L=areaO[o];lb=o}
+ const row=(lbl,col,v)=>`<div class="trow"><span>${lbl}</span><div class="tbar"><i style="width:${Math.min(100,v)}%;background:${col}"></i></div><b>${f1(v)} %</b></div>`;
+ tb.innerHTML=row(`Ty (${C[y].n})`,C[y].c,pc(y))+(lb>=0?row(`${pc(y)>=pc(lb)?"Nejsilnější soupeř":"Vedoucí"}: ${C[lb].n}`,C[lb].c,pc(lb)):"")+`<span class="mute">Cíl: ${WIN} % území</span>`}
+const COL=new Set(["Výzkum"]);
+function applyCol(){document.querySelectorAll("#panel .sec").forEach(s=>{const h=s.querySelector("h3");if(h&&COL.has(h.textContent))s.classList.add("col")})}
+function updPanel(){if(holdPtr){pendPanel=true;return}const h=panel();if(h!==lastPanel){$("#panel").innerHTML=h;lastPanel=h;applyCol()}}
+function draw(){header();updPanel();needRender=true;$("#map").style.cursor=G.place!=null?"crosshair":"grab"}
+function panel(){
+ if(G.you==null)return `<h2>Vyber si zemi</h2><p class="mute">Klikni na zemi v seznamu nebo na mapě. Síla zemí vychází z jejich skutečné velikosti a ekonomiky. Na začátku nejsou žádné aliance. Hra začíná pozastavená.</p><div class="row"><span class="mute">Obtížnost:</span>${["Lehká","Normální","Těžká"].map((n,i)=>`<button data-a="diff" data-v="${i}" class="${G.diff===i?"on":""}">${n}</button>`).join("")}</div>`+
+  C.map((c,i)=>[c,i]).filter(([c,i])=>i!==NEU).sort((a,b)=>a[0].n.localeCompare(b[0].n,"cs")).map(([c,i])=>`<button class="pick" data-a="pick" data-c="${i}"><span class="dot" style="background:${C[i].c}"></span><b>${c.n}</b> <span class="mute">${c.t}${BLOCDEF.filter(b=>b.m.includes(i)).map(b=>" · "+b.n).join("")}</span></button>`).join("");
+ const y=G.you,p=P[y];let h=G.over?`<div class="end">${G.over} <button data-a="again">Hrát znovu</button></div>`:"";
+ if(p.alive){
+ if(G.place!=null)h+=`<div class="end">Stavba: ${BE[G.place]} ${BN[G.place]} · klikni na své území (min. 100 km od jiné stavby) <button data-a="cancelplace">Zrušit</button></div>`;
+ const ip=inPlay(y);
+ h+=`<h2><span class="dot" style="background:${C[y].c}"></span>${C[y].n}</h2><div class="mute">Území: ${(areaO[y]/totalArea*100).toFixed(1).replace(".",",")} % · oblastí ${own[y].length}</div>`;
+ if(G.offers.length)h+=`<div class="sec"><h3>Nabídky aliancí</h3>`+G.offers.map(o=>`<div class="mute">${C[o.from].n} navrhuje ${o.k==="truce"?"příměří":"alianci"} <button data-a="accOffer" data-f="${o.from}">Přijmout</button> <button data-a="decOffer" data-f="${o.from}">Odmítnout</button></div>`).join("")+`</div>`;
+ h+=`<div class="sec"><h3>Armáda</h3><div class="bar"><i style="width:${Math.min(100,ip/cap(y)*100)}%"></i></div><div class="mute">${fmt(ip)} / ${fmt(cap(y))} vojáků (limit roste s územím) · doma ${fmt(p.army)} · +${fmt(growth(y))} za den</div></div>`;
+ h+=`<div class="sec"><h3>Investice a stavby</h3><div class="mute">Vybereš místo na mapě. Rozestup min. 100 km, stavba trvá 3 dny. Co ti soupeř zabere, bude jeho.</div><div class="row">`+BN.map((n,i)=>{const c=cost(y,i),pd=pend(y,i);return `<button data-a="place" data-i="${i}" class="${G.place===i?"on":""}" ${p.money<c?"disabled":""}>${BE[i]} ${n} ×${p.b[i]}${pd?` (+${pd})`:""} · ${fmt(c)} ¤ <span class="mute">(${BT[i]})</span></button>`}).join("")+`</div></div>`;
+ h+=`<div class="sec"><h3>Vláda</h3><div class="mute">${GN[G.gov[y]]}: ${GT[G.gov[y]]}</div><div class="row">`+GN.map((n,i)=>i===G.gov[y]?"":`<button data-a="gov" data-v="${i}" ${p.money<1000?"disabled":""}>${n} · 1 000 ¤</button>`).join("")+`</div></div>`;
+ h+=`<div class="sec"><h3>Zbraně</h3><div class="row">`+[["bomb","Bomba"],["nuke","Atomovka"]].map(([w,n])=>`<button data-a="buy" data-w="${w}" ${p.money<WC[w]?"disabled":""}>${n} · ${fmt(WC[w])} ¤ <span class="mute">(máš ${p[w]})</span></button>`).join("")+`</div><p class="mute">Bomba zničí 15 % vojáků cíle, atomovka 60 % vojáků a zničí všechny stavby v kruhu dopadu. Atomovku sestřelí postavená Antiatomovka (okruh 370 km), bombu a nálet Protiletadlovka (250 km). Cíl vybereš kliknutím na mapu. Dopad vytvoří kruh nezabraného území (bomba malý, atomovka velký), které musí někdo znovu zabrat po odeznění spadu. Zbraně používá i počítač.</p></div>`;
+ h+=`<div class="sec"><h3>Výzkum</h3><div class="row">`+TN.map((n,i)=>{const c=tc(y,i);return `<button data-a="tech" data-i="${i}" ${p.money<c?"disabled":""}>${n} · úr. ${p.tech[i]} · ${fmt(c)} ¤</button>`}).join("")+`</div></div>`;
+ const my=G.blocs.map((b,i)=>[b,i]).filter(([b])=>b.m.has(y));
+ if(my.length)h+=`<div class="sec"><h3>Aliance</h3>`+my.map(([b,i])=>`<div class="mute">${b.n} · ${b.m.size} členů <button data-a="leave" data-b="${i}">${b.p?"Zrušit":"Vystoupit"}</button></div>`).join("")+`<p class="mute">Členové stejné aliance na sebe nemohou útočit.</p></div>`;
+ const adj=[...adjOwners(y)].filter(d=>!allied(y,d)).sort((a,b)=>P[a].army-P[b].army);
+ h+=`<div class="sec"><h3>Kolik armády poslat</h3><div class="row">`+[10,25,50,75,100].map(v=>`<button data-a="pct" data-v="${v}" class="${G.pct===v?"on":""}">${v} %</button>`).join("")+`</div><p class="mute">Pošleš ${fmt(Math.floor(p.army*G.pct/100))} vojáků.</p><div class="row">`+
+  adj.map(d=>{const def=G.fronts.some(f=>f.a===d&&f.d===y);return `<button data-a="go" data-t="${d}"><span class="dot" style="background:${C[d].c}"></span>${def?"Posílit obranu proti ":d===NEU?"Zabrat ":"Zaútočit na "}${C[d].n} <span class="mute">(${d===NEU?"volné":seen(d)})</span></button>`}).join("")+`</div></div>`;
+ const mf=G.fronts.filter(f=>f.a===y||f.d===y);
+ if(mf.length)h+=`<div class="sec"><h3>Probíhající boje</h3>`+mf.map(f=>`<div class="bat"><b>${C[f.a].n}</b> ${fmt(f.att)} proti <b>${C[f.d].n}</b> ${fmt(f.def)}<div class="bar"><i style="width:${Math.max(0,Math.min(100,50+f.prog/HOLD*50))}%"></i></div><span class="mute">${f.a===y?"útočíš":"bráníš se"} · průběh: ${Math.round(f.prog/HOLD*100)} % k další oblasti</span> ${f.a===y?`<button data-a="retreat" data-f="${f.id}">Ústup</button>`:""}</div>`).join("")+`</div>`;
+ const s=G.sel;
+ if(s!=null&&s!==y&&P[s].alive){const al=allied(y,s),war=G.fronts.some(f=>(f.a===y&&f.d===s)||(f.a===s&&f.d===y)),pend=G.req.some(r=>r.to===s),cd=(G.cool[s]||0)>G.day,tw=G.trade.some(x=>(x.a===y&&x.b===s)||(x.a===s&&x.b===y)),sc=G.sanc.some(x=>x.by===y&&x.on===s);
+  h+=`<div class="sec"><h3>Vybráno: ${C[s].n}</h3><div class="mute">Oblastí: ${own[s].length} · armáda: ${seen(s)} · příjem: ${fmt(income(s))}/den · vztah ${Math.round(G.rel[s][y])}${blocsOf(s).length?" · aliance: "+blocsOf(s).join(", "):""}</div><div class="row">`+
+   (al?G.blocs.map((b,i)=>[b,i]).filter(([b])=>b.m.has(y)&&b.m.has(s)).map(([b,i])=>`<button data-a="leave" data-b="${i}">${b.p?"Zrušit alianci":"Vystoupit z "+b.n}</button>`).join(""):`<button data-a="ally" data-t="${s}" ${(p.money<AC||pend||cd||war)?"disabled":""}>Požádat o alianci · ${AC} ¤</button><button data-a="fire" data-w="bomb" data-t="${s}" ${p.bomb<1?"disabled":""}>Odpálit bombu (${p.bomb})</button><button data-a="fire" data-w="nuke" data-t="${s}" ${p.nuke<1?"disabled":""}>Odpálit atomovku (${p.nuke})</button><button data-a="spy" data-t="${s}" ${p.money<300?"disabled":""}>Špión · 300 ¤</button><button data-a="sab" data-t="${s}" ${p.money<500?"disabled":""}>Sabotáž · 500 ¤</button><button data-a="raid" data-t="${s}" ${p.money<250||p.b[6]<1?"disabled":""}>Letecký nálet · 250 ¤</button><button data-a="trade" data-t="${s}" ${!tw&&p.money<300?"disabled":""}>${tw?"Zrušit obchod":"Obchod · 300 ¤"}</button><button data-a="sanc" data-t="${s}">${sc?"Zrušit sankce":"Uvalit sankce"}</button>${war?`<button data-a="truce" data-t="${s}">Příměří</button><button data-a="truce" data-t="${s}" data-r="1">Příměří s reparacemi</button>`:`<button data-a="ult" data-t="${s}">Ultimátum</button>`}`)+`</div>`+
+   (pend?`<p class="mute">Žádost čeká na odpověď.</p>`:!al&&cd?`<p class="mute">Žádost byla odmítnuta, zkus to později.</p>`:!al&&war?`<p class="mute">Za války nejde uzavřít alianci.</p>`:"")+`</div>`}}
+ h+=`<div class="sec"><h3>Události</h3><div class="log">${G.log.map(l=>`<div>${l}</div>`).join("")||"Zatím nic."}</div></div>`;
+ return h}
+const mapPt=(x,y)=>{const r=$("#map").getBoundingClientRect();return[view.x+(x-r.left)/r.width*view.w,view.y+(y-r.top)/r.height*view.h]};
+const setView=()=>{view.x=Math.max(0,Math.min(W-view.w,view.x));view.y=Math.max(0,Math.min(H-view.h,view.y));needRender=true};
+function zoom(f,cx,cy){const nw=Math.max(W/10,Math.min(W,view.w/f)),k=nw/view.w;view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.w=nw;view.h=nw*H/W;setView()}
+const cv=$("#map");
+cv.addEventListener("wheel",e=>{e.preventDefault();const[x,y]=mapPt(e.clientX,e.clientY);zoom(e.deltaY<0?1.25:.8,x,y)},{passive:false});
+cv.addEventListener("pointerdown",e=>{ptrs.set(e.pointerId,[e.clientX,e.clientY]);sp=[e.clientX,e.clientY];moved=false});
+window.addEventListener("pointermove",e=>{const o=ptrs.get(e.pointerId);if(!o)return;const r=cv.getBoundingClientRect(),n=[e.clientX,e.clientY];
+ if(ptrs.size===1){if(Math.hypot(n[0]-sp[0],n[1]-sp[1])>5)moved=true;if(moved){view.x-=(n[0]-o[0])/r.width*view.w;view.y-=(n[1]-o[1])/r.height*view.h;setView()}}
+ else if(ptrs.size===2){moved=true;const ot=[...ptrs.entries()].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(o[0]-ot[0],o[1]-ot[1]),d1=Math.hypot(n[0]-ot[0],n[1]-ot[1]);
+  if(d0>0){const[cx,cy]=mapPt((n[0]+ot[0])/2,(n[1]+ot[1])/2);ptrs.set(e.pointerId,n);zoom(d1/d0,cx,cy);return}}
+ ptrs.set(e.pointerId,n)});
+["pointerup","pointercancel"].forEach(t=>window.addEventListener(t,e=>ptrs.delete(e.pointerId)));
+document.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{const f=+b.dataset.z;if(!f){view={x:0,y:0,w:W,h:H};setView()}else zoom(f,view.x+view.w/2,view.y+view.h/2)});
+const tip=$("#tip");
+cv.addEventListener("mousemove",e=>{if(G.you==null&&!cells.length)return;const[mx,my]=mapPt(e.clientX,e.clientY),X=Math.round(mx*R),Y=Math.round(my*R),c=X>=0&&Y>=0&&X<W2&&Y<H2?cid[Y*W2+X]:-1;if(c<0){tip.style.display="none";return}
+ const o=cells[c].owner;tip.innerHTML=o===NEU?`<b>Nezabrané území</b>${cells[c].fall>G.day?"<br>spad ještě "+Math.ceil(cells[c].fall-G.day)+" dní":""}`:`<b>${C[o].n}</b><br>${(areaO[o]/totalArea*100).toFixed(1).replace(".",",")} % území<br>armáda ${o===G.you?sh(P[o].army):seen(o)}${cells[c].mt?"<br>hory (zpomalují dobývání)":""}${G.place!=null?(cells[c].owner===G.you?(canPlace(cells[c])?"<br>✔ lze stavět":"<br>✖ příliš blízko stavby / obsazeno"):"<br>✖ cizí území"):""}`;
+ tip.style.display="block";tip.style.left=e.clientX+14+"px";tip.style.top=e.clientY+14+"px"});
+cv.addEventListener("mouseleave",()=>{tip.style.display="none"});
+cv.addEventListener("click",e=>{if(moved){moved=false;return}const[mx,my]=mapPt(e.clientX,e.clientY);let c=-1;
+ for(let r=0;r<=4&&c<0;r++)for(let dy=-r;dy<=r&&c<0;dy++)for(let dx=-r;dx<=r;dx++){const X=Math.round(mx*R)+dx,Y=Math.round(my*R)+dy;if(X>=0&&Y>=0&&X<W2&&Y<H2&&cid[Y*W2+X]>=0){c=cid[Y*W2+X];break}}
+ if(c<0)return;if(G.you==null)pick(cells[c].home);else if(G.place!=null){const msg=placeBld(G.you,G.place,cells[c]);if(msg)toast(msg);else{log(`Zahájena stavba: ${BN[G.place]} (3 dny).`);G.place=null}draw()}else{const pv=G.sel;G.sel=cells[c].owner;if(pv!=null)repaintOwner(pv);repaintOwner(G.sel);draw()}});
+$("#panel").addEventListener("click",e=>{const hh=e.target.closest(".sec>h3");if(hh){const s=hh.parentElement,k=hh.textContent;s.classList.toggle("col");if(s.classList.contains("col"))COL.add(k);else COL.delete(k);return}const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const a=b.dataset.a,d=b.dataset,y=G.you,p=P[y];
+ if(a==="pick")pick(+d.c);
+ else if(a==="again")init();
+ else if(a==="place"){G.place=G.place===+d.i?null:+d.i;if(G.place!=null)toast("Klikni na své území na mapě");draw()}
+ else if(a==="cancelplace"){G.place=null;draw()}
+ else if(a==="gov"){if(p.money>=1000){p.money-=1000;G.gov[y]=+d.v;log(`Změnil jsi vládu na ${GN[+d.v]}.`)}draw()}
+ else if(a==="truce"){const m=ceasefire(y,+d.t,!!d.r);if(m)log(m);draw()}
+ else if(a==="ult"){const m=ultimatum(y,+d.t);if(m)log(m);draw()}
+ else if(a==="raid"){raid(y,+d.t);draw()}
+ else if(a==="buy"){const c=WC[d.w];if(p.money>=c){p.money-=c;p[d.w]++}draw()}
+ else if(a==="fire"){fire(d.w,+d.t);draw()}
+ else if(a==="ally"){askAlly(+d.t);draw()}
+ else if(a==="tech"){const i=+d.i,c=tc(y,i);if(p.money>=c){p.money-=c;p.tech[i]++}draw()}
+ else if(a==="spy"){if(p.money>=300){p.money-=300;G.intel[+d.t]=G.day+30;log(`Špión odhalil sílu země ${C[+d.t].n} na 30 dní.`)}draw()}
+ else if(a==="diff"){G.diff=+d.v;draw()}
+ else if(a==="trade"){const tg=+d.t,i=G.trade.findIndex(x=>(x.a===y&&x.b===tg)||(x.a===tg&&x.b===y));if(i>=0){G.trade.splice(i,1);log(`Obchod se zemí ${C[tg].n} ukončen.`)}else if(p.money>=300){if(Math.random()<clamp(.6+G.rel[tg][y]/200,.1,.95)){p.money-=300;G.trade.push({a:y,b:tg});rel(tg,y,10);log(`Obchod se zemí ${C[tg].n} uzavřen (příjem obou +8 %).`)}else log(`${C[tg].n} obchod odmítla.`)}draw()}
+ else if(a==="sanc"){const tg=+d.t,i=G.sanc.findIndex(x=>x.by===y&&x.on===tg);if(i>=0)G.sanc.splice(i,1);else{G.sanc.push({by:y,on:tg});rel(tg,y,-20);log(`Uvalil jsi sankce na ${C[tg].n} (−20 % příjmu).`)}draw()}
+ else if(a==="sab"){sabotage(y,+d.t);draw()}
+ else if(a==="accOffer"){const f=+d.f,of=G.offers.find(x=>x.from===f);G.offers=G.offers.filter(x=>x.from!==f);if(of&&of.k==="truce"){G.fronts.filter(x=>(x.a===y&&x.d===f)||(x.a===f&&x.d===y)).forEach(endFront);G.truce.push({a:y,b:f,until:G.day+30});log(`Příměří se zemí ${C[f].n} na 30 dní.`)}else{G.blocs.push({n:"Aliance s "+C[f].n,m:new Set([y,f]),p:1});rel(f,y,30);rel(y,f,30);log(`Uzavřel jsi alianci se zemí ${C[f].n}.`)}draw()}
+ else if(a==="decOffer"){G.offers=G.offers.filter(x=>x.from!==+d.f);rel(+d.f,y,-5);draw()}
+ else if(a==="leave"){const b=G.blocs[+d.b];if(b){if(b.p)G.blocs.splice(+d.b,1);else b.m.delete(y);log(`Opustil jsi alianci ${b.n}.`)}draw()}
+ else if(a==="pct"){G.pct=+d.v;draw()}
+ else if(a==="go"){send(y,+d.t,G.pct);draw()}
+ else if(a==="retreat"){const f=G.fronts.find(x=>x.id===+d.f);if(f){endFront(f);log(`Ústup od ${C[f.d].n}.`)}draw()}});
+let AX=null,snd=true,mus=false,lcs=0;
+function au(){if(AX)return AX;try{const A=window.AudioContext||window.webkitAudioContext;if(A)AX=new A()}catch(e){}return AX}
+function tone(f,d,ty,v,w){if(!snd)return;const a=au();if(!a)return;try{const o=a.createOscillator(),g=a.createGain(),t0=a.currentTime+(w||0);o.type=ty||"sine";o.frequency.value=f;g.gain.setValueAtTime(v||.08,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(a.destination);o.start(t0);o.stop(t0+d)}catch(e){}}
+function noise(d,v){if(!snd)return;const a=au();if(!a)return;try{const n=Math.floor(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource(),g=a.createGain(),f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=600;g.gain.value=v||.3;s.buffer=b;s.connect(f);f.connect(g);g.connect(a.destination);s.start()}catch(e){}}
+const SFX={boom(){noise(1.1,.4);tone(55,.7,"sawtooth",.12)},cap(){tone(500+Math.random()*120,.05,"square",.015)},done(){tone(660,.14,"sine",.07);tone(880,.22,"sine",.07,.12)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,.45,"triangle",.1,i*.18))},lose(){[392,330,262,196].forEach((f,i)=>tone(f,.5,"sawtooth",.06,i*.22))},alert(){tone(440,.18,"square",.05);tone(330,.28,"square",.05,.2)}};
+function sfxCap(){const n=performance.now();if(n-lcs>140){lcs=n;SFX.cap()}}
+function music(){if(!mus||!snd||G.you==null)return;const war=G.fronts.some(f=>f.a===G.you||f.d===G.you),roots=war?[110,98,87.3,82.4]:[130.8,146.8,164.8,98],r=roots[(G.day>>2)%4],th=war?1.189:1.26;tone(r,3.4,"triangle",.035);tone(r*th,3.4,"triangle",.025,.15);tone(r*1.5,3.4,"sine",.025,.3);if(Math.random()<.4)tone(r*2*(Math.random()<.5?1:th),1.2,"sine",.02,1.2)}
+setInterval(music,3600);
+function payload(){return{meta:{country:C[G.you].n,day:G.day,pct:(areaO[G.you]/totalArea*100).toFixed(1).replace(".",","),when:new Date().toLocaleString("cs-CZ")},day:G.day,t:G.t,you:G.you,sel:G.sel,diff:G.diff,pct:G.pct,own:cells.map(c=>c.owner),fall:cells.map(c=>c.fall||0),P,blocs:G.blocs.map(b=>({n:b.n,m:[...b.m],p:b.p})),fronts:G.fronts.map(f=>({...f,nxa:null,nxd:null})),log:G.log,req:G.req,cool:G.cool,intel:G.intel,fid:G.fid,rel:G.rel,trade:G.trade,sanc:G.sanc,offers:G.offers,craters:G.craters,bld:G.bld,truce:G.truce,gov:G.gov,hist:G.hist.slice(-300),chron:G.chron.slice(-300)}}
+function saveSlot(n){if(G.you==null)return;try{localStorage.setItem("valka3_"+n,JSON.stringify(payload()));log(`Hra uložena do slotu ${n}.`)}catch(e){log("Uložení se nepovedlo.")}draw()}
+function loadSlot(n){try{const s=localStorage.getItem("valka3_"+n);if(!s){log("Slot je prázdný.");draw();return false}const d=JSON.parse(s);if(d.own.length!==cells.length){log("Uložení neodpovídá mapě.");draw();return false}
+ init();Object.assign(G,{day:d.day,t:d.t,you:d.you,sel:d.sel,diff:d.diff,pct:d.pct,fronts:d.fronts,log:d.log,req:d.req,cool:d.cool,intel:d.intel,fid:d.fid,rel:d.rel,trade:d.trade,sanc:d.sanc,offers:d.offers,craters:d.craters,truce:d.truce,gov:d.gov,hist:d.hist,chron:d.chron,snaps:[],bld:d.bld,blocs:d.blocs.map(b=>({n:b.n,m:new Set(b.m),p:b.p}))});
+ P=d.P;cells.forEach((c,i)=>{c.owner=d.own[i];c.fall=d.fall[i];c.bld=null});G.bld.forEach(b=>{cells[b.cell].bld=b});recalc();recountB();paintAll();snap();setSpeed(0);uiDay=-1;log(`Hra načtena ze slotu ${n}.`);draw();return true}catch(e){log("Načtení se nepovedlo.");draw();return false}}
+let mtab="stat",rpAll=[],rpI=0,rpTm=null;
+const MTABS=[["stat","📊 Statistiky"],["rec","📜 Záznam války"],["save","💾 Hra"]];
+const slotInfo=n=>{try{const s=localStorage.getItem("valka3_"+n);return s?JSON.parse(s).meta:null}catch(e){return null}};
+function openMenu(){$("#menu").hidden=false;renderMenu()}
+function closeMenu(){stopReplay();$("#menu").hidden=true}
+function stopReplay(){clearInterval(rpTm);rpTm=null}
+function renderMenu(){stopReplay();const b=$("#mbody");$("#mtabs").innerHTML=MTABS.map(([k,n])=>`<button data-tab="${k}" class="${k===mtab?"on":""}">${n}</button>`).join("");
+ if(mtab==="stat"){b.innerHTML=statHTML();["p","a","i"].forEach(k=>chart("ch_"+k,k,6))}
+ else if(mtab==="rec"){b.innerHTML=recHTML();startReplayUI()}
+ else b.innerHTML=saveHTML()}
+function statHTML(){const yid=G.you,f1=v=>v.toFixed(1).replace(".",","),rows=[...Array(NC).keys()].filter(o=>P[o].alive).sort((a,b)=>areaO[b]-areaO[a]).slice(0,12);
+ return`<h3>Žebříček zemí</h3><table class="lb"><tr><th>#</th><th>Země</th><th>Území</th><th>Armáda</th><th>Příjem/den</th><th>Vláda</th></tr>`+rows.map((o,i)=>`<tr${o===yid?' class="me"':""}><td>${i+1}</td><td><span class="dot" style="background:${C[o].c}"></span>${C[o].n}</td><td>${f1(areaO[o]/totalArea*100)} %</td><td>${yid==null||o===yid?sh(P[o].army):seen(o)}</td><td>${o===yid?fmt(income(o)):"≈ "+fmt(income(o))}</td><td>${GN[G.gov[o]]}</td></tr>`).join("")+`</table>
+ <div class="charts"><div><h3>Území (%)</h3><canvas id="ch_p" width="420" height="210"></canvas></div><div><h3>Armáda (tisíce)</h3><canvas id="ch_a" width="420" height="210"></canvas></div><div><h3>Příjem za den</h3><canvas id="ch_i" width="420" height="210"></canvas></div></div>
+ <p class="mute">Den ${G.day} · stavby: ${G.bld.filter(b=>b.ok).length} hotových, ${G.bld.filter(b=>!b.ok).length} ve stavbě · aliance: ${G.blocs.length} · příměří: ${G.truce.length} · sankce: ${G.sanc.length}</p>`}
+function chart(id,key,top){const cv=document.getElementById(id);if(!cv)return;const g=cv.getContext("2d"),w=cv.width,h=cv.height,H0=G.hist;g.clearRect(0,0,w,h);g.font="11px sans-serif";g.fillStyle="#889";
+ if(H0.length<2){g.fillText("Zatím málo dat (nech uběhnout pár dní).",10,20);return}
+ const last=H0[H0.length-1][key],ids=[...Array(NC).keys()].sort((a,b)=>last[b]-last[a]).slice(0,top);if(G.you!=null&&!ids.includes(G.you))ids.push(G.you);
+ let mx=1;H0.forEach(r=>ids.forEach(o=>{mx=Math.max(mx,r[key][o])}));
+ g.strokeStyle="rgba(128,128,128,.3)";for(let i=0;i<=4;i++){const y=h-34-(h-52)*i/4;g.beginPath();g.moveTo(40,y);g.lineTo(w-6,y);g.stroke();g.fillText(String(Math.round(mx*i/4*10)/10),2,y+4)}
+ ids.forEach(o=>{g.strokeStyle=C[o].c;g.lineWidth=o===G.you?3:1.6;g.beginPath();H0.forEach((r,i)=>{const x=40+(w-46)*i/(H0.length-1),y=h-34-(h-52)*r[key][o]/mx;if(i)g.lineTo(x,y);else g.moveTo(x,y)});g.stroke()});
+ g.fillStyle="#889";g.fillText("den "+H0[0].d,40,h-20);g.fillText("den "+H0[H0.length-1].d,w-62,h-20);
+ ids.forEach((o,i)=>{const x=6+(i%4)*104,y=h-8-(i>=4?0:12)*(i<4?1:0);g.fillStyle=C[o].c;g.fillRect(x,h-12-(i>=4?0:0),8,8);g.fillStyle="#889";g.fillText(C[o].n.slice(0,12),x+11,h-4)})}
+function recHTML(){return`<h3>Přehrání války</h3><canvas id="rpc" width="350" height="254"></canvas><div class="row"><button data-m="rpplay">▶ Přehrát</button><input type="range" id="rps" min="0" max="0" value="0"><span id="rpl" class="mute"></span></div><h3>Záznam událostí</h3><div class="log tall">${G.chron.slice().reverse().map(e=>`<div><b>Den ${e.d}</b> · ${e.t}</div>`).join("")||"Zatím nic."}</div>`}
+function startReplayUI(){rpAll=G.snaps.concat([{d:G.day,o:Uint8Array.from(cells,c=>c.owner)}]);rpI=rpAll.length-1;drawReplay(rpI);const s=$("#rps");if(s){s.max=rpAll.length-1;s.value=rpI;s.oninput=()=>{stopReplay();rpI=+s.value;drawReplay(rpI)}}}
+function drawReplay(i){const cv=document.getElementById("rpc");if(!cv||!rpAll.length)return;const g=cv.getContext("2d"),im=g.createImageData(350,254),s=rpAll[Math.min(i,rpAll.length-1)];
+ for(let j=0;j<350*254;j++){const c=lowCid[j],q=4*j;if(c<0){im.data[q+3]=0;continue}const p=pal[s.o[c]];im.data[q]=p[0];im.data[q+1]=p[1];im.data[q+2]=p[2];im.data[q+3]=255}
+ g.putImageData(im,0,0);const l=document.getElementById("rpl");if(l)l.textContent="Den "+s.d+" ("+(i+1)+"/"+rpAll.length+")"}
+function playReplay(){stopReplay();if(rpI>=rpAll.length-1)rpI=0;rpTm=setInterval(()=>{rpI++;const s=$("#rps");if(s)s.value=rpI;drawReplay(rpI);if(rpI>=rpAll.length-1)stopReplay()},140)}
+function saveHTML(){let h=`<h3>Uložení a načtení</h3><div class="slots">`;for(let n=1;n<=3;n++){const m=slotInfo(n);h+=`<div class="slot"><b>Slot ${n}</b><div class="mute">${m?`${m.country} · den ${m.day} · ${m.pct} % území<br>${m.when}`:"prázdný"}</div><div class="row"><button data-m="save" data-n="${n}" ${G.you==null?"disabled":""}>Uložit</button><button data-m="load" data-n="${n}" ${m?"":"disabled"}>Načíst</button></div></div>`}
+ return h+`</div><h3>Nastavení</h3><div class="row"><button data-m="snd" class="${snd?"on":""}">🔊 Zvuky ${snd?"zap":"vyp"}</button><button data-m="mus" class="${mus?"on":""}">🎵 Hudba ${mus?"zap":"vyp"}</button><button data-m="new">Nová hra (smaže rozehranou)</button></div><p class="mute">Vlády zemí jsou ve hře přiřazeny náhodně, ne podle skutečnosti.</p>`}
+$("#menu").addEventListener("click",e=>{const tb=e.target.closest("[data-tab]");if(tb){mtab=tb.dataset.tab;renderMenu();return}
+ if(e.target.closest("#mclose")){closeMenu();return}
+ const b=e.target.closest("[data-m]");if(!b||b.disabled)return;const m=b.dataset.m,n=+b.dataset.n;
+ if(m==="save"){saveSlot(n);renderMenu()}else if(m==="load"){if(loadSlot(n))closeMenu();else renderMenu()}
+ else if(m==="snd"){snd=!snd;$("#sn").textContent=snd?"🔊":"🔇";renderMenu()}else if(m==="mus"){mus=!mus;au();renderMenu()}
+ else if(m==="new"){init();closeMenu()}else if(m==="rpplay")playReplay()});
+$("#mn").onclick=openMenu;$("#sn").onclick=()=>{snd=!snd;$("#sn").textContent=snd?"🔊":"🔇"};$("#mu").onclick=()=>{mus=!mus;au();$("#mu").style.opacity=mus?1:.5};
+window.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#menu").hidden)closeMenu();else if(G.place!=null){G.place=null;draw()}}});
+window.addEventListener("pointerdown",()=>{const a=au();if(a&&a.state==="suspended")a.resume()});
+document.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>{const s=+b.dataset.sp;setSpeed(s);if(s===0&&G.you!=null&&!G.over)openMenu()});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{needRender=true});
+$("#panel").addEventListener("pointerdown",()=>{holdPtr=true});
+window.addEventListener("pointerup",()=>{setTimeout(()=>{holdPtr=false;if(pendPanel){pendPanel=false;updPanel()}},80)});
+init();
+</script>
+</body>
+</html>
