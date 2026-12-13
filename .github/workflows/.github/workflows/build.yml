@@ -1,0 +1,47 @@
+name: Vyrobit APK
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Stazeni kodu
+        uses: actions/checkout@v4
+
+      - name: Priprava prostredi
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Zabaleni HTML do Android projektu
+        run: |
+          mkdir www
+          cp *.html www/ 2>/dev/null || :
+          cp *.css www/ 2>/dev/null || :
+          cp *.js www/ 2>/dev/null || :
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "MojeAppka" "com.moje.appka" --web-dir="www"
+          npx cap add android
+
+      - name: Priprava Javy
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Sestaveni APK souboru
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Ulozeni hotoveho APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hotova-aplikace
+          path: android/app/build/outputs/apk/debug/app-debug.apk
